@@ -1,24 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import {
-  IconArrowsMinimize,
-  IconCheck,
-  IconCopy,
-  IconExternalLink,
-  IconFlag,
-  IconMail,
-  IconMessage,
-  IconMinus,
-  IconPhone,
-  IconPlus,
-  IconX,
-  type Icon,
-} from "@tabler/icons-react";
+import { IconArrowsMinimize, IconCheck, IconFlag, IconMinus, IconPlus, IconX } from "@tabler/icons-react";
 import { placerKort, type Gitter } from "@/features/vejledninger/diagram-layout";
 import { GuideIkon, standardIkon } from "@/features/vejledninger/ikoner";
 import { renTekst } from "@/features/vejledninger/markdown";
-import type { GuideNode, Handling, HandlingType } from "@/features/vejledninger/typer";
+import type { GuideNode, Handling } from "@/features/vejledninger/typer";
+import { HandlingKnap } from "./handling-knapper";
 
 // Hele vejledningen som rutediagram.
 //
@@ -63,7 +51,7 @@ export function Diagram({
   const maaleRefs = useRef(new Map<string, HTMLDivElement>());
   const rammeRef = useRef<HTMLDivElement>(null);
 
-  const [hoejde, setHoejde] = useState(0);
+  const [hoejder, setHoejder] = useState<Record<string, number>>({});
   const [rammeBredde, setRammeBredde] = useState(0);
   const [zoom, setZoom] = useState<number | null>(null);
   const [udskriver, setUdskriver] = useState(false);
@@ -72,8 +60,14 @@ export function Diagram({
 
   useLayoutEffect(() => {
     const maal = () => {
-      const h = Math.max(0, ...[...maaleRefs.current.values()].map((el) => Math.ceil(el.offsetHeight)));
-      setHoejde((gammel) => (gammel === h ? gammel : h));
+      const nye: Record<string, number> = {};
+      for (const [noegle, el] of maaleRefs.current) nye[noegle] = Math.ceil(el.offsetHeight);
+      setHoejder((gamle) => {
+        const ens =
+          Object.keys(nye).length === Object.keys(gamle).length &&
+          Object.entries(nye).every(([k, v]) => gamle[k] === v);
+        return ens ? gamle : nye;
+      });
     };
     maal();
     // Skrifttypen kan blive færdig med at hente efter første måling.
@@ -102,12 +96,25 @@ export function Diagram({
     };
   }, []);
 
-  const H = hoejde || 120;
+  // Kortene viser hele teksten og er derfor ikke lige høje. Hver række er så
+  // høj som sit højeste kort, og alle kort i rækken strækkes til den højde, så
+  // rækkerne stadig flugter på tværs af hovedvej og sidespor.
+  const klar = noder.length > 0 && noder.every((n) => hoejder[n.noegle] !== undefined);
+  const raekkeHoejde = Array.from({ length: gitter.raekker }, () => 0);
+  for (const [noegle, p] of gitter.placering) {
+    raekkeHoejde[p.raekke] = Math.max(raekkeHoejde[p.raekke], hoejder[noegle] ?? 120);
+  }
   const top = MAAL.kant + MAAL.start.hoejde + MAAL.start.luft;
   const x = (kol: number) => MAAL.kant + kol * (MAAL.bredde + MAAL.mellemrumX);
-  const y = (raekke: number) => top + raekke * (H + MAAL.mellemrumY);
+  const raekkeTop = raekkeHoejde.reduce<number[]>(
+    (acc, h, i) => [...acc, i === 0 ? top : acc[i - 1] + raekkeHoejde[i - 1] + MAAL.mellemrumY],
+    []
+  );
+  const y = (raekke: number) => raekkeTop[raekke] ?? top;
+  const hoejdeAf = (raekke: number) => raekkeHoejde[raekke] ?? 120;
   const bredde = 2 * MAAL.kant + gitter.kolonner * MAAL.bredde + (gitter.kolonner - 1) * MAAL.mellemrumX;
-  const hoejdeIalt = top + gitter.raekker * H + (gitter.raekker - 1) * MAAL.mellemrumY + MAAL.kant;
+  const hoejdeIalt =
+    top + raekkeHoejde.reduce((a, h) => a + h, 0) + (gitter.raekker - 1) * MAAL.mellemrumY + MAAL.kant;
 
   // Fra start passer hele flowet i bredden, også i en smal iframe på klubbens
   // side. Den, der vil læse tættere på, zoomer ind.
@@ -127,11 +134,12 @@ export function Diagram({
     const by = y(b.raekke);
     if (a.kol === b.kol) {
       const cx = ax + MAAL.bredde / 2;
-      return [{ ...k, d: `M ${cx} ${ay + H} L ${cx} ${by - 2}`, etiketVed: { x: cx, y: (ay + H + by) / 2 } }];
+      const bund = ay + hoejdeAf(a.raekke);
+      return [{ ...k, d: `M ${cx} ${bund} L ${cx} ${by - 2}`, etiketVed: { x: cx, y: (bund + by) / 2 } }];
     }
     // Til højre: vandret i spørgsmålets højde, og — hvis grenens kort er
     // rykket ned, fordi rækken var optaget — et knæk ned til det.
-    const my = ay + H / 2;
+    const my = ay + Math.min(hoejdeAf(a.raekke) / 2, 44);
     const etiketVed = { x: (ax + MAAL.bredde + bx) / 2, y: my };
     if (a.raekke === b.raekke) {
       return [{ ...k, d: `M ${ax + MAAL.bredde} ${my} L ${bx - 2} ${my}`, etiketVed }];
@@ -191,7 +199,7 @@ export function Diagram({
         <div className="relative mx-auto" style={{ width: bredde * skala, height: hoejdeIalt * skala }}>
           <div
             className={`absolute left-0 top-0 origin-top-left transition-opacity duration-200 ${
-              hoejde ? "opacity-100" : "opacity-0"
+              klar ? "opacity-100" : "opacity-0"
             }`}
             style={{ width: bredde, height: hoejdeIalt, transform: `scale(${skala})` }}
           >
@@ -282,7 +290,7 @@ export function Diagram({
                   etiket={`Start ved: ${node.overskrift}`}
                   onClick={onVaelg ? () => onVaelg(noegle) : undefined}
                   aktiv={noegle === aktiv}
-                  stil={{ left: x(p.kol), top: y(p.raekke), width: MAAL.bredde, height: H }}
+                  stil={{ left: x(p.kol), top: y(p.raekke), width: MAAL.bredde, height: hoejdeAf(p.raekke) }}
                 >
                   <Kort node={node} gitter={gitter} />
                 </Klikbar>
@@ -322,26 +330,34 @@ function Klikbar({
   stil: CSSProperties;
   children: ReactNode;
 }) {
-  const klasser = `vb-diagram-felt absolute block rounded-[10px] text-left ${
-    aktiv ? "ring-2 ring-[#e8191f] ring-offset-2 ring-offset-slate-50" : ""
-  }`;
-  if (!onClick) {
-    return (
-      <div className={klasser} style={stil}>
+  // Kortet kan ikke selv være en knap: knapmærkerne på det er rigtige knapper
+  // og links, og en knap inde i en knap er ugyldig HTML. Kortets klikflade er
+  // derfor en usynlig knap, der fylder kortet, med indholdet ovenpå. Indholdet
+  // lader klik gå igennem til den, undtagen på mærkerne, som fanger deres egne
+  // klik — så et klik på et mærke ikke også åbner trinet.
+  return (
+    <div
+      className={`vb-diagram-felt group absolute rounded-[10px] text-left ${
+        aktiv ? "ring-2 ring-[#e8191f] ring-offset-2 ring-offset-slate-50" : ""
+      }`}
+      style={stil}
+    >
+      {onClick && (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label={etiket}
+          className="absolute inset-0 z-0 rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8191f] focus-visible:ring-offset-2"
+        />
+      )}
+      <div
+        className={`pointer-events-none relative h-full ${
+          onClick ? "[&>*]:transition-colors group-hover:[&>*]:border-slate-400" : ""
+        }`}
+      >
         {children}
       </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={etiket}
-      style={stil}
-      className={`${klasser} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8191f] focus-visible:ring-offset-2 [&>*]:transition-colors hover:[&>*]:border-slate-400`}
-    >
-      {children}
-    </button>
+    </div>
   );
 }
 
@@ -414,7 +430,7 @@ function Kort({ node, gitter }: { node: GuideNode; gitter: Gitter }) {
               {eyebrow}
             </p>
           )}
-          <p className="line-clamp-3 text-[13.5px] font-bold leading-snug">
+          <p className="text-[13.5px] font-bold leading-snug">
             {nr && (
               <span className="mr-1.5 inline-grid size-6 -translate-y-px place-items-center rounded-full bg-[#e8191f] align-middle text-[12px] font-bold tabular-nums text-white print:border print:border-[#e8191f] print:bg-white print:text-[#e8191f]">
                 {nr}
@@ -423,7 +439,7 @@ function Kort({ node, gitter }: { node: GuideNode; gitter: Gitter }) {
             {node.overskrift}
           </p>
           {uddrag && !erSpoergsmaal && (
-            <p className="mt-1 line-clamp-2 text-[12px] leading-[1.4] text-slate-500">{uddrag}</p>
+            <p className="mt-1 text-[12px] leading-[1.45] text-slate-500">{uddrag}</p>
           )}
         </div>
       </div>
@@ -441,51 +457,18 @@ function Kort({ node, gitter }: { node: GuideNode; gitter: Gitter }) {
   );
 }
 
-const MAERKE_IKON: Record<HandlingType, Icon> = {
-  ring: IconPhone,
-  mail: IconMail,
-  sms: IconMessage,
-  link: IconExternalLink,
-  kopier: IconCopy,
-};
-
-const MAERKE_FARVE: Record<HandlingType, string> = {
-  ring: "text-[#2f7d4a]",
-  sms: "text-[#2f7d4a]",
-  mail: "text-[#a50d12]",
-  link: "text-[#1d4ed8]",
-  kopier: "text-slate-600",
-};
-
-// Knapperne på et trin, med deres rigtige tekst og typens ikon.
+// Knapperne på et trin, som de rigtige knapper i mærke-størrelse: ring, mail
+// med menu, link i ny fane og kopiér. I diagrammet er der ingen udfyldte
+// felter, så {{…}} står som ___.
 function Knapmaerker({ handlinger, moerk }: { handlinger: Handling[]; moerk: boolean }) {
   if (handlinger.length === 0) return null;
   return (
-    <p className="mt-2 flex flex-wrap gap-1 pl-[38px]">
-      {handlinger.map((h, i) => {
-        const Ikon = MAERKE_IKON[h.type];
-        return (
-          <span
-            key={i}
-            className={`inline-flex max-w-full items-center gap-1 rounded-full py-px pl-1.5 pr-2 text-[10.5px] font-semibold ring-1 ${
-              h.primaer
-                ? "bg-[#e8191f] text-white ring-[#e8191f] print:bg-white print:text-[#a50d12]"
-                : moerk
-                  ? "bg-white/10 text-white ring-white/20"
-                  : "bg-white text-slate-700 ring-slate-200"
-            }`}
-          >
-            <Ikon
-              aria-hidden="true"
-              className={`size-3 shrink-0 ${
-                h.primaer ? "text-white print:text-[#a50d12]" : moerk ? "text-white" : MAERKE_FARVE[h.type]
-              }`}
-              stroke={2.4}
-            />
-            <span className="truncate">{h.label}</span>
-          </span>
-        );
-      })}
-    </p>
+    <div className="pointer-events-auto relative z-10 mt-2 flex flex-wrap gap-1 pl-[38px]">
+      {handlinger.map((h, i) => (
+        <HandlingKnap key={i} handling={h} vaerdier={INGEN_VAERDIER} stoerrelse="maerke" moerk={moerk} />
+      ))}
+    </div>
   );
 }
+
+const INGEN_VAERDIER: Record<string, string> = {};

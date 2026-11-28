@@ -155,3 +155,38 @@ export function visVaerdi(f: Pick<InputFelt, "type">, vaerdi: string): string {
   if (f.type === "tid") return vaerdi.replace(":", ".");
   return vaerdi;
 }
+
+// En mailknaps mulige veje ud. mailto: gør intet på en pc uden et
+// standard-mailprogram, så på en pc tilbydes også webmail og kopiering.
+export type MailVeje = {
+  modtager: string;
+  emne: string;
+  tekst: string;
+  mailto: string;
+  gmail: string;
+  outlook: string;
+  // Alt i én tekst til udklipsholderen.
+  kopi: string;
+};
+
+export function mailVeje(h: Handling, vaerdier: Record<string, string>): MailVeje {
+  const modtager = udfyld(h.vaerdi, vaerdier).trim();
+  const emne = udfyld(h.mailemne, vaerdier);
+  const tekst = udfyld(h.mailtekst, vaerdier);
+  const e = encodeURIComponent;
+
+  return {
+    modtager,
+    emne,
+    tekst,
+    mailto: handlingHref(h, vaerdier) ?? `mailto:${modtager}`,
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${e(modtager)}&su=${e(emne)}&body=${e(tekst)}`,
+    outlook: `https://outlook.office.com/mail/deeplink/compose?to=${e(modtager)}&subject=${e(emne)}&body=${e(tekst)}`,
+    kopi: [`Til: ${modtager}`, emne && `Emne: ${emne}`, tekst && `\n${tekst}`].filter(Boolean).join("\n"),
+  };
+}
+
+// Telefonnummeret til visning, som det står i knappen, fx "89 39 99 70".
+export function visNummer(h: Handling, vaerdier: Record<string, string>): string {
+  return udfyld(h.vaerdi, vaerdier).trim();
+}
