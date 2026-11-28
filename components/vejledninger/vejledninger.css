@@ -90,31 +90,11 @@
   animation: vb-fade 240ms ease-out both;
 }
 
-/* Spørgsmålene i diagrammet: en sekskant med spidse sider. */
-.vb-sekskant {
-  clip-path: polygon(22px 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 22px 100%, 0 50%);
-}
-
-/* Et svagt lys, der glider langs pilene i deres retning. */
-@keyframes vb-flow {
-  to {
-    stroke-dashoffset: -47;
-  }
-}
-
-.vb-flow {
-  animation: vb-flow 1.8s linear infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .vb-ind-frem,
   .vb-ind-tilbage,
   .vb-fade {
     animation: none;
-  }
-
-  .vb-flow {
-    display: none;
   }
 }
 
@@ -155,11 +135,6 @@ html.vb-embed body {
     print-color-adjust: exact;
   }
 
-  .vb-flow {
-    display: none;
-  }
-
-  .vb-diagram-scroll,
   .vb-diagram-ramme {
     overflow: visible !important;
     border: 0 !important;
