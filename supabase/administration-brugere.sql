@@ -17,7 +17,7 @@ create table if not exists admin_users (
   -- ville ellers give en bruger adgang til ingenting, uden at nogen kunne se
   -- hvorfor. Tilføjes et nyt modul, skal listen her udvides.
   allowed_modules text[] not null default '{}'
-    check (allowed_modules <@ array['baneplan', 'lokalebooking', 'infoskaerm']::text[]),
+    check (allowed_modules <@ array['baneplan', 'lokalebooking', 'infoskaerm', 'signage', 'vejledninger']::text[]),
 
   oprettet timestamptz not null default now(),
   updated_at timestamptz not null default now()

@@ -10,6 +10,23 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "4mb",
     },
   },
+  async headers() {
+    return [
+      {
+        // Vejledningerne indlejres i en iframe på klubbens Umbraco-side under
+        // Trænerlogin, og kun dér. Alle andre steder afviser browseren at vise
+        // siden i en ramme. :path* rammer også /guides selv.
+        source: "/guides/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value:
+              "frame-ancestors 'self' https://vejleboldklub.dk https://*.vejleboldklub.dk https://*.umbraco.io",
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

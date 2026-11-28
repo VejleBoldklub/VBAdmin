@@ -9,6 +9,7 @@ export const MODUL_NAVNE: Record<Modul, string> = {
   lokalebooking: "Lokalebooking",
   infoskaerm: "Infoskærm",
   signage: "Skærme Alliancen",
+  vejledninger: "Vejledninger",
 };
 
 // Afkrydsning pr. modul. Slået fra for administratorer, som har adgang til alt

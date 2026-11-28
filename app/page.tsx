@@ -54,11 +54,21 @@ const modules: Modulkort[] = [
     modul: "signage",
   },
   {
+    title: "Vejledninger",
+    description: "Byg og ret trin-for-trin vejledninger til trænerne.",
+    status: "Aktiv",
+    href: "/admin/vejledninger",
+    index: 5,
+    modul: "vejledninger",
+  },
+  // Administration står ALTID sidst og har det højeste nummer. Et nyt modul
+  // indsættes lige over denne, og Administrations nummer rykker én op.
+  {
     title: "Administration",
     description: "Administrér brugere, roller og systemindstillinger.",
     status: "Aktiv",
     href: "/admin/administration",
-    index: 5,
+    index: 6,
     kunAdministrator: true,
   },
 ];
