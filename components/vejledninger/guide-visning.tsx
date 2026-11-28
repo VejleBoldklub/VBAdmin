@@ -1,7 +1,7 @@
 "use client";
 
 import "./vejledninger.css";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IconHierarchy2, IconPrinter, IconStairs } from "@tabler/icons-react";
 import type { GuideNode } from "@/features/vejledninger/typer";
 import { afstandTilSlut, vejTil, type Valg } from "@/features/vejledninger/validering";
@@ -16,6 +16,9 @@ import { Interaktiv } from "./interaktiv";
 
 export type Visning = "interaktiv" | "diagram";
 
+const UDSKRIV_KNAP =
+  "inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-white hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8191f]";
+
 type Props = {
   noder: GuideNode[];
   startVisning?: Visning;
@@ -23,6 +26,11 @@ type Props = {
   iEditor?: boolean;
   // Editoren viser diagrammet for sig, ved siden af. Så er fanerne overflødige.
   kunInteraktiv?: boolean;
+  // Indlejret: "Udskriv / PDF" åbner den fulde side i et nyt vindue frem for at
+  // udskrive rammen, som kun er en del af klubbens side.
+  udskrivHref?: string;
+  // Den fulde side åbnet fra embed-knappen: udskriv med det samme.
+  udskrivVedStart?: boolean;
 };
 
 export function GuideVisning({
@@ -30,6 +38,8 @@ export function GuideVisning({
   startVisning = "interaktiv",
   iEditor = false,
   kunInteraktiv = false,
+  udskrivHref,
+  udskrivVedStart = false,
 }: Props) {
   const [visning, setVisning] = useState<Visning>(startVisning);
   const [historikRaa, setHistorik] = useState<Valg[]>(() =>
@@ -94,6 +104,14 @@ export function GuideVisning({
     window.setTimeout(() => window.print(), 350);
   }
 
+  // Kun én gang, også når React i udvikling kører effekten to gange.
+  const udskrevet = useRef(false);
+  useEffect(() => {
+    if (!udskrivVedStart || udskrevet.current) return;
+    udskrevet.current = true;
+    udskriv();
+  }, [udskrivVedStart]);
+
   return (
     <div className="vb-guide">
       <div
@@ -114,17 +132,20 @@ export function GuideVisning({
           </Fane>
         </div>
 
-        {!iEditor && (
-          <button
-            type="button"
-            onClick={udskriv}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-white hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8191f]"
-          >
-            <IconPrinter aria-hidden="true" className="size-4" stroke={2} />
-            <span className="hidden sm:inline">Udskriv / PDF</span>
-            <span className="sm:hidden">Udskriv</span>
-          </button>
-        )}
+        {!iEditor &&
+          (udskrivHref ? (
+            <a href={udskrivHref} target="_blank" rel="noopener noreferrer" className={UDSKRIV_KNAP}>
+              <IconPrinter aria-hidden="true" className="size-4" stroke={2} />
+              <span className="hidden sm:inline">Udskriv / PDF</span>
+              <span className="sm:hidden">Udskriv</span>
+            </a>
+          ) : (
+            <button type="button" onClick={udskriv} className={UDSKRIV_KNAP}>
+              <IconPrinter aria-hidden="true" className="size-4" stroke={2} />
+              <span className="hidden sm:inline">Udskriv / PDF</span>
+              <span className="sm:hidden">Udskriv</span>
+            </button>
+          ))}
       </div>
 
       <div className={kunInteraktiv ? "" : "mt-5"}>

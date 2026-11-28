@@ -27,7 +27,8 @@ type Props = {
 
 // Bredden, diagrammet skaleres ned til ved udskrift: A4 minus margener.
 const UDSKRIFT_BREDDE = 690;
-const MIN_SKALA = 0.7;
+// Så langt ud kan der zoomes med knappen.
+const MIN_ZOOM = 0.3;
 
 export function Diagram({
   noder,
@@ -87,10 +88,12 @@ export function Diagram({
   const layout = useMemo(() => laegUd(noder, hoejder), [noder, hoejder]);
   const klar = noder.length > 0 && noder.every((n) => hoejder[n.noegle] !== undefined);
 
+  // Fra start passer hele flowet i bredden, også i en smal iframe på klubbens
+  // side. Der var tidligere et gulv under skaleringen, så teksten ikke blev for
+  // lille; det skar højre side af diagrammet, og en vej, man ikke kan se, er
+  // værre end en lille skrift. Den, der vil læse tættere på, zoomer ind.
   const tilpas = rammeBredde > 0 ? Math.min(1, (rammeBredde - 2) / layout.bredde) : 1;
-  const skala = udskriver
-    ? Math.min(1, UDSKRIFT_BREDDE / layout.bredde)
-    : (zoom ?? Math.max(MIN_SKALA, tilpas));
+  const skala = udskriver ? Math.min(1, UDSKRIFT_BREDDE / layout.bredde) : (zoom ?? tilpas);
 
   const efterNoegle = new Map(noder.map((n) => [n.noegle, n]));
   const startNoegle = noder[0]?.noegle;
@@ -114,7 +117,7 @@ export function Diagram({
         <div className="flex items-center rounded-xl border border-slate-200 bg-white p-0.5 shadow-sm">
           <ZoomKnap
             etiket="Zoom ud"
-            onClick={() => setZoom(Math.max(0.4, +(skala - 0.15).toFixed(2)))}
+            onClick={() => setZoom(Math.max(MIN_ZOOM, +(skala - 0.15).toFixed(2)))}
           >
             <IconMinus className="size-4" stroke={2.2} />
           </ZoomKnap>

@@ -13,11 +13,14 @@ import { supabasePublic } from "@/lib/supabase-public";
 //   ?embed=1           indlejret i en iframe på klubbens side — se OffentligRamme
 //   ?visning=diagram   åbner diagrammet frem for trin for trin, fx til et link,
 //                      der skal udskrives
+//   ?udskriv=1         åbner udskriftsdialogen med det samme. Bruges af
+//                      "Udskriv / PDF" i indlejret tilstand, som åbner den
+//                      fulde side i et nyt vindue frem for at udskrive rammen
 export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ embed?: string; visning?: string }>;
+  searchParams: Promise<{ embed?: string; visning?: string; udskriv?: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -42,15 +45,19 @@ export default async function VejledningSide({ params, searchParams }: Props) {
 
   return (
     <OffentligRamme embed={embed}>
-      <Link
-        href={`/guides${embed ? "?embed=1" : ""}`}
-        className="vb-print-skjul -ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8191f]"
-      >
-        <IconArrowLeft aria-hidden="true" className="size-4" stroke={2.2} />
-        Alle vejledninger
-      </Link>
+      {/* Ikke i indlejret tilstand: listen ville åbne inde i rammen på
+          klubbens side, hvor den ikke hører hjemme. */}
+      {!embed && (
+        <Link
+          href="/guides"
+          className="vb-print-skjul -ml-2 mb-3 inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8191f]"
+        >
+          <IconArrowLeft aria-hidden="true" className="size-4" stroke={2.2} />
+          Alle vejledninger
+        </Link>
+      )}
 
-      <div className="mt-3 flex items-start gap-4">
+      <div className="flex items-start gap-4">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#e8191f] to-[#a50d12] text-white shadow-[0_10px_24px_-12px_rgba(165,13,18,0.7)]">
           <GuideIkon navn={guide.ikon} className="size-7" />
         </span>
@@ -84,7 +91,9 @@ export default async function VejledningSide({ params, searchParams }: Props) {
       <div className="mt-6">
         <GuideVisning
           noder={guide.noder}
-          startVisning={sp.visning === "diagram" ? "diagram" : "interaktiv"}
+          startVisning={sp.visning === "diagram" || sp.udskriv === "1" ? "diagram" : "interaktiv"}
+          udskrivHref={embed ? `/guides/${guide.slug}?visning=diagram&udskriv=1` : undefined}
+          udskrivVedStart={!embed && sp.udskriv === "1"}
         />
       </div>
     </OffentligRamme>
