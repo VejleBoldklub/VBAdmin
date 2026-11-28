@@ -311,9 +311,19 @@ Dependencies skal holdes opdaterede, især når der offentliggøres sikkerhedsre
 - Commits skal være små, logiske og have præcise beskeder.
 - Én pull request skal have ét tydeligt formål.
 - Pull request-beskrivelsen skal forklare ændringen, begrundelsen, bruger-/udviklerpåvirkningen og den udførte validering.
-- **Codex må ikke merge direkte til `main`.**
-- Merge foretages først efter menneskelig gennemgang og godkendelse.
+- Agenter må kun merge til `main` på de betingelser, der står under "Merge foretaget af en agent" nedenfor. Ellers foretages merge efter menneskelig gennemgang og godkendelse.
 - Urelaterede ændringer må ikke blandes ind i samme pull request.
+
+### Merge foretaget af en agent
+
+Klubbens ansvarlige har givet en agent (Claude Code) lov til selv at merge sine pull requests. Det er en bevidst fravigelse af den tidligere regel om, at kun et menneske måtte merge. Betingelserne er:
+
+1. Arbejdet sker stadig på en branch, og der oprettes en pull request med en beskrivelse som ovenfor.
+2. Først når TypeScript-kontrol, lint og production build er bestået, **og** Vercel Preview Deployment er grøn, må agenten merge til `main`. Det sker som squash-merge.
+3. **Undtagelse:** Indeholder pull requesten en SQL-migration, må den ikke merges, før migrationen er kørt i Supabase. Agenten giver da besked og stopper. Begrundelsen er, at koden kan afhænge af tabeller og kolonner, som først findes efter migrationen, og en deploy før den kan tage offentlige sider ned.
+4. Efter merge venter agenten på production-deploymentet, kontrollerer at de berørte sider svarer, og skriver kort, hvad der er gået live.
+
+Andre agenter, fx Codex, er ikke omfattet. For dem gælder fortsat, at merge kræver menneskelig gennemgang og godkendelse.
 
 ## 15. Kvalitetskontrol før merge
 
@@ -360,8 +370,8 @@ En ændring er først færdig, når:
 6. Lint, TypeScript-kontrol, build og relevante tests er bestået.
 7. Kendte relevante sikkerhedsadvarsler er håndteret eller dokumenteret.
 8. Dokumentation er opdateret, når adfærd, opsætning eller arkitektur ændres.
-9. Pull requesten er gennemgået og godkendt af et menneske.
-10. Codex har ikke selv merget ændringen til `main`.
+9. Pull requesten er gennemgået og godkendt af et menneske — eller, for en agent med lov til at merge, opfylder betingelserne under "Merge foretaget af en agent" i afsnit 14.
+10. Ingen agent har merget ændringen til `main` uden for disse betingelser.
 
 ## 19. Roadmap
 
