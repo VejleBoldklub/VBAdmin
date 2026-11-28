@@ -18,6 +18,7 @@ import { NextResponse, type NextRequest } from "next/server";
 //   "/lokalebooking/*"      den offentlige booking
 //   "/infoskaerm/cafeteria" kioskskærmen, som ingen kan logge ind på
 //   "/signage/*"            Skærme Alliancens skærme (playeren)
+//   "/guides/*"             vejledningerne til trænerne, også indlejret
 //   "/godkend/*", "/afvis/*" mail-linkene til den lokaleansvarlige
 //   "/login", "/auth/*"     ellers kunne ingen komme ind
 //
@@ -37,6 +38,7 @@ const MODUL_FOR_STI: { praefiks: string; modul: string }[] = [
   { praefiks: "/admin/lokalebooking", modul: "lokalebooking" },
   { praefiks: "/admin/infoskaerm", modul: "infoskaerm" },
   { praefiks: "/admin/signage", modul: "signage" },
+  { praefiks: "/admin/vejledninger", modul: "vejledninger" },
 ];
 
 function tilLogin(req: NextRequest) {

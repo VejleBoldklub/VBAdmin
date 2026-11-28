@@ -1,0 +1,150 @@
+/* Vejledningerne: farver, overgange og udskrift.
+ *
+ * Bruges både af de offentlige sider og af editorens forhåndsvisning, så
+ * forhåndsvisningen ser ud som det, trænerne får. Klubbens farver står her ét
+ * sted; resten af VBAdmin bruger Tailwinds røde, men vejledningerne skal ligne
+ * klubbens egen hjemmeside, hvor de indlejres. */
+
+.vb-guide {
+  --vb-roed: #e8191f;
+  --vb-moerkroed: #a50d12;
+  --vb-groen: #2f7d4a;
+  --vb-groen-moerk: #24613a;
+  --vb-gul: #b45309;
+  --vb-gul-lys: #fff7e8;
+  --vb-groen-lys: #ecf6ef;
+  --vb-roed-lys: #fdeced;
+}
+
+.vb-guide-link {
+  color: var(--vb-moerkroed);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--vb-roed) 35%, transparent);
+  transition: text-decoration-color 150ms;
+  overflow-wrap: anywhere;
+}
+
+.vb-guide-link:hover {
+  text-decoration-color: var(--vb-roed);
+}
+
+.vb-guide-tekst p + p,
+.vb-guide-tekst p + ul,
+.vb-guide-tekst ul + p {
+  margin-top: 0.75em;
+}
+
+.vb-guide-liste {
+  list-style: disc;
+  padding-left: 1.25em;
+}
+
+.vb-guide-liste li + li {
+  margin-top: 0.25em;
+}
+
+/* Kortet glider ind fra den side, man er på vej hen imod. */
+@keyframes vb-ind-frem {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vb-ind-tilbage {
+  from {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vb-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.vb-ind-frem {
+  animation: vb-ind-frem 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vb-ind-tilbage {
+  animation: vb-ind-tilbage 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vb-fade {
+  animation: vb-fade 240ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vb-ind-frem,
+  .vb-ind-tilbage,
+  .vb-fade {
+    animation: none;
+  }
+}
+
+/* Indlejret i klubbens side: ingen baggrund, så siden flyder med
+ * Umbraco-sidens egen. Klassen sættes af EmbedHoejde. */
+html.vb-embed,
+html.vb-embed body {
+  background: transparent;
+}
+
+.vb-print-kun {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  main.vb-guide {
+    background: #fff !important;
+  }
+
+  .vb-print-skjul {
+    display: none !important;
+  }
+
+  .vb-print-kun {
+    display: block;
+  }
+
+  /* Farverne skal med på papiret; ellers forsvinder forskellen på Ja og Nej. */
+  .vb-guide {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .vb-diagram-ramme {
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+
+  .vb-diagram-felt {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}
