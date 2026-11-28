@@ -13,13 +13,28 @@ import {
   validerNoder,
 } from "@/features/vejledninger/validering";
 import { gemGuide } from "../actions";
-import { fraNoder, nytTrin, tilInput, tilNoder, type EditorNode } from "./editor-tilstand";
+import {
+  fraNoder,
+  naesteFeltNoegle,
+  nytTrin,
+  tilInput,
+  tilNoder,
+  type EditorNode,
+} from "./editor-tilstand";
 import { NodeKort, NYT_TRIN } from "./node-kort";
 
 const FELT =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700";
 
 const ETIKET = "block text-xs font-bold uppercase tracking-[0.12em] text-slate-500";
+
+const NODE_TYPE_KORT: Record<NodeType, string> = {
+  step: "Trin",
+  question: "Spørgsmål",
+  input: "Felter",
+  "send-anmodning": "Send anmodning",
+  end: "Slut-trin",
+};
 
 type Meta = {
   slug: string;
@@ -347,19 +362,20 @@ export function Editor({ guide }: { guide: Guide }) {
                   onHenvis={(felt, v) => henvis(node.uid, felt, v)}
                   onFlyt={(r) => flyt(node.uid, r)}
                   onSlet={() => slet(node.uid)}
+                  nyFeltNoegle={() => naesteFeltNoegle(noder)}
                 />
               ))}
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {(["step", "question", "end"] as const).map((t) => (
+              {(["step", "question", "input", "send-anmodning", "end"] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => tilfoej(t)}
                   className="rounded-lg border border-dashed border-slate-400 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-slate-500 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
                 >
-                  ＋ {t === "step" ? "Trin" : t === "question" ? "Spørgsmål" : "Slut-trin"}
+                  ＋ {NODE_TYPE_KORT[t]}
                 </button>
               ))}
             </div>

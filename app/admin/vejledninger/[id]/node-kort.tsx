@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { GuideIkon, IKON_NAVNE } from "@/features/vejledninger/ikoner";
+import { GuideIkon, IKON_NAVNE, standardIkon } from "@/features/vejledninger/ikoner";
 import {
+  harNaeste,
   NODE_FARVE_NAVNE,
   NODE_FARVER,
   NODE_TYPE_NAVNE,
@@ -14,6 +15,7 @@ import type { Problem } from "@/features/vejledninger/validering";
 import { skalerNed } from "@/lib/infoskaerm/skaler-billede";
 import { lagBilledeOp } from "../actions";
 import type { EditorNode } from "./editor-tilstand";
+import { FeltEditor, HandlingEditor } from "./node-dele";
 
 const FELT =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700";
@@ -36,6 +38,8 @@ type Props = {
   onHenvis: (felt: "naeste" | "ja" | "nej", vaerdi: string) => void;
   onFlyt: (retning: -1 | 1) => void;
   onSlet: () => void;
+  // Til nye feltnøgler, så de er unikke i hele vejledningen.
+  nyFeltNoegle: () => string;
 };
 
 export function NodeKort({
@@ -51,6 +55,7 @@ export function NodeKort({
   onHenvis,
   onFlyt,
   onSlet,
+  nyFeltNoegle,
 }: Props) {
   const filRef = useRef<HTMLInputElement>(null);
   const [uploader, setUploader] = useState(false);
@@ -210,7 +215,7 @@ export function NodeKort({
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-red-50 text-red-700 ring-1 ring-red-100">
                 <GuideIkon
                   navn={node.ikon}
-                  reserve={node.type === "question" ? "help-circle" : node.type === "end" ? "circle-check" : "clipboard-check"}
+                  reserve={standardIkon(node.type, node.farve)}
                   className="size-5"
                 />
               </span>
@@ -230,13 +235,27 @@ export function NodeKort({
           </label>
         </div>
 
-        {node.type === "step" && henvisning("naeste", "Næste trin →")}
+        {node.type === "input" && (
+          <FeltEditor felter={node.felter} nyNoegle={nyFeltNoegle} onSkift={(felter) => onSkift({ felter })} />
+        )}
+
+        {node.type === "send-anmodning" && (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600 ring-1 ring-slate-200">
+            Træneren ser de felter, der er udfyldt undervejs, skriver navn og mail og sender. Anmodningen
+            lander under Vejledninger → Anmodninger, og kampfordeleren får en mail. Næste trin vises,
+            når den er sendt — typisk et slut-trin som “Anmodningen er sendt”.
+          </p>
+        )}
+
+        {harNaeste(node.type) && henvisning("naeste", "Næste trin →")}
         {node.type === "question" && (
           <div className="grid gap-3 sm:grid-cols-2">
             {henvisning("ja", "Ja →")}
             {henvisning("nej", "Nej →")}
           </div>
         )}
+
+        <HandlingEditor handlinger={node.handlinger} onSkift={(handlinger) => onSkift({ handlinger })} />
 
         <div>
           <span className={ETIKET}>Skærmbillede (valgfrit)</span>

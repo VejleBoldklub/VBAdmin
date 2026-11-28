@@ -1,5 +1,6 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { beskrivSupabaseFejl } from "@/lib/infoskaerm/data";
+import { somFelter, somHandlinger } from "./handlinger";
 import {
   erNodeFarve,
   erNodeType,
@@ -22,7 +23,7 @@ const GUIDE_KOLONNER =
   "id, slug, titel, kategori, ikon, beskrivelse, estimeret_minutter, sortering, publiceret, opdateret_at";
 
 const NODE_KOLONNER =
-  "noegle, type, farve, ikon, overskrift, broedtekst, billede_sti, naeste, ja, nej, sortering";
+  "noegle, type, farve, ikon, overskrift, broedtekst, billede_sti, naeste, ja, nej, sortering, handlinger, felter";
 
 function erObjekt(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
@@ -92,6 +93,8 @@ function tilNode(client: SupabaseClient, r: unknown): GuideNode | null {
     naeste: r.naeste as string | null,
     ja: r.ja as string | null,
     nej: r.nej as string | null,
+    handlinger: somHandlinger(r.handlinger),
+    felter: somFelter(r.felter),
   };
 }
 

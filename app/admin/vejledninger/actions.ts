@@ -7,10 +7,12 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { beskrivSupabaseFejl } from "@/lib/infoskaerm/data";
 import { billedtype, FIL_MAKS } from "@/lib/infoskaerm/billedtype";
 import { billedUrl, BUCKET, hentGuideTilAdmin } from "@/features/vejledninger/data";
+import { somFelter, somHandlinger } from "@/features/vejledninger/handlinger";
 import { erIkon } from "@/features/vejledninger/ikoner";
 import {
   erNodeFarve,
   erNodeType,
+  harNaeste,
   MAKS,
   NOEGLE,
   SLUG,
@@ -152,9 +154,17 @@ function rens(guideId: string, input: GuideInput): Renset | string {
       overskrift,
       broedtekst,
       billedeSti: n.billedeSti,
-      naeste: n.type === "step" ? naeste : null,
+      naeste: harNaeste(n.type) ? naeste : null,
       ja: n.type === "question" ? ja : null,
       nej: n.type === "question" ? nejNoegle : null,
+      // Kun velformede knapper og felter. Indholdet kontrolleres af
+      // validerNoder nedenfor; felter giver kun mening på et input-trin.
+      handlinger: somHandlinger(n.handlinger).map((h) => ({
+        ...h,
+        label: h.label.trim(),
+        vaerdi: h.vaerdi.trim(),
+      })),
+      felter: n.type === "input" ? somFelter(n.felter).map((f) => ({ ...f, label: f.label.trim() })) : [],
     });
   }
 
@@ -290,6 +300,8 @@ export async function gemGuide(
       ja: n.ja,
       nej: n.nej,
       sortering: i,
+      handlinger: n.handlinger,
+      felter: n.felter,
     })),
   });
 
@@ -406,6 +418,8 @@ export async function duplikerGuide(id: string): Promise<Svar<{ id: string }>> {
       ja: n.ja,
       nej: n.nej,
       sortering: i,
+      handlinger: n.handlinger,
+      felter: n.felter,
     });
   }
 

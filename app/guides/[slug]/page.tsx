@@ -94,6 +94,7 @@ export default async function VejledningSide({ params, searchParams }: Props) {
           startVisning={sp.visning === "diagram" || sp.udskriv === "1" ? "diagram" : "interaktiv"}
           udskrivHref={embed ? `/guides/${guide.slug}?visning=diagram&udskriv=1` : undefined}
           udskrivVedStart={!embed && sp.udskriv === "1"}
+          guideSlug={guide.slug}
         />
       </div>
     </OffentligRamme>

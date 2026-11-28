@@ -1,4 +1,5 @@
-import { NOEGLE, MAKS, startNode, udgange, type GuideNode } from "./typer";
+import { henvisninger, tjekFelt, tjekHandling } from "./handlinger";
+import { harNaeste, NOEGLE, MAKS, startNode, udgange, type GuideNode } from "./typer";
 
 // Kontrol af en vejledning som graf.
 //
@@ -37,6 +38,7 @@ export function validerNoder(noder: GuideNode[]): Problem[] {
   if (noder.length > MAKS.noder) blokerer(null, `En vejledning kan højst have ${MAKS.noder} trin.`);
 
   const noegler = new Set<string>();
+  const feltNoegler = new Set<string>();
 
   for (const node of noder) {
     if (!NOEGLE.test(node.noegle)) {
@@ -57,7 +59,26 @@ export function validerNoder(noder: GuideNode[]): Problem[] {
       blokerer(node.noegle, `Teksten må højst være ${MAKS.broedtekst} tegn.`);
     }
 
-    if (node.type === "step" && !node.naeste) fejl(node.noegle, "Vælg hvilket trin der kommer bagefter.");
+    if (harNaeste(node.type) && !node.naeste) fejl(node.noegle, "Vælg hvilket trin der kommer bagefter.");
+
+    if (node.handlinger.length > MAKS.handlinger) {
+      blokerer(node.noegle, `Et trin kan højst have ${MAKS.handlinger} knapper.`);
+    }
+    for (const h of node.handlinger) {
+      const t = tjekHandling(h);
+      if (t) blokerer(node.noegle, t);
+    }
+
+    if (node.type === "input") {
+      if (node.felter.length === 0) fejl(node.noegle, "Tilføj mindst ét felt, træneren skal udfylde.");
+      if (node.felter.length > MAKS.felter) blokerer(node.noegle, `Højst ${MAKS.felter} felter pr. trin.`);
+      for (const f of node.felter) {
+        const t = tjekFelt(f);
+        if (t) blokerer(node.noegle, t);
+        else if (feltNoegler.has(f.noegle)) blokerer(node.noegle, `Feltnøglen "${f.noegle}" er brugt mere end én gang i vejledningen.`);
+        feltNoegler.add(f.noegle);
+      }
+    }
     if (node.type === "question") {
       if (!node.ja) fejl(node.noegle, "Vælg hvor Ja fører hen.");
       if (!node.nej) fejl(node.noegle, "Vælg hvor Nej fører hen.");
@@ -72,6 +93,20 @@ export function validerNoder(noder: GuideNode[]): Problem[] {
         blokerer(node.noegle, "Trinet peger på sig selv.");
       }
     }
+  }
+
+  // {{felt}} i en tekst, som intet input-trin udfylder. Ikke en fejl — teksten
+  // viser blot ___ — men næsten altid en stavefejl.
+  for (const node of noder) {
+    const tekster = [node.broedtekst, ...node.handlinger.flatMap((h) => [h.label, h.vaerdi, h.mailemne, h.mailtekst])];
+    const ukendte = [...new Set(tekster.flatMap(henvisninger))].filter((k) => !feltNoegler.has(k));
+    if (ukendte.length > 0) {
+      advarsel(node.noegle, `Ukendt felt i teksten: ${ukendte.map((k) => `{{${k}}}`).join(", ")}.`);
+    }
+  }
+
+  if (noder.some((n) => n.type === "send-anmodning") && !noder.some((n) => n.type === "input")) {
+    advarsel(null, "Vejledningen sender en anmodning, men har intet trin, hvor træneren udfylder felter.");
   }
 
   if (!noder.some((n) => n.type === "end")) {

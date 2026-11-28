@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IconArrowLeft, IconArrowRight, IconCheck, IconRefresh, IconX } from "@tabler/icons-react";
-import { GuideIkon } from "@/features/vejledninger/ikoner";
+import { GuideIkon, standardIkon } from "@/features/vejledninger/ikoner";
 import { Markdown } from "@/features/vejledninger/markdown";
-import type { GuideNode } from "@/features/vejledninger/typer";
+import type { GuideNode, InputFelt, Svar } from "@/features/vejledninger/typer";
+import { tjekVaerdi, udfyld, visVaerdi } from "@/features/vejledninger/handlinger";
 import type { Valg } from "@/features/vejledninger/validering";
+import { HandlingKnapper } from "./handling-knapper";
 import { FARVE } from "./udseende";
 
 // Ét trin ad gangen, som et stort kort.
@@ -15,11 +17,17 @@ import { FARVE } from "./udseende";
 // ét valg at tage stilling til. Tilstanden ejes af GuideVisning, så et klik i
 // diagrammet kan springe ind et bestemt sted.
 
+export type SendAnmodning = (noegle: string, navn: string, mail: string, honeypot: string) => Promise<Svar>;
+
 type Props = {
   noder: GuideNode[];
   historik: Valg[];
   retning: "frem" | "tilbage";
   afstand: Map<string, number>;
+  // Det, træneren har udfyldt på input-trin undervejs.
+  vaerdier: Record<string, string>;
+  saetVaerdier: (nye: Record<string, string>) => void;
+  sendAnmodning: SendAnmodning;
   frem: (svar: "Ja" | "Nej" | null) => void;
   tilbage: () => void;
   gaaTil: (indeks: number) => void;
@@ -29,13 +37,20 @@ type Props = {
   flytFokus?: boolean;
 };
 
-const STANDARD_IKON = { step: "clipboard-check", question: "help-circle", end: "circle-check" } as const;
+const FELT =
+  "mt-1.5 block min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-base text-slate-950 shadow-sm focus-visible:border-[#e8191f] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#e8191f]/15";
+
+const PRIMAER_KNAP =
+  "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#e8191f] px-5 text-lg font-bold text-white shadow-sm transition-[background-color,transform] hover:bg-[#a50d12] active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#e8191f]/30 sm:w-auto sm:min-w-64";
 
 export function Interaktiv({
   noder,
   historik,
   retning,
   afstand,
+  vaerdier,
+  saetVaerdier,
+  sendAnmodning,
   frem,
   tilbage,
   gaaTil,
@@ -70,6 +85,15 @@ export function Interaktiv({
   const f = FARVE[aktuel.farve];
   const erSlut = aktuel.type === "end";
 
+  // Værdierne, som de skal stå i tekster og knapper: en dato som "lørdag 5.
+  // december 2026", ikke "2026-12-05". Formularerne bruger de rå værdier.
+  const tekstVaerdier = Object.fromEntries(
+    noder
+      .flatMap((n) => (n.type === "input" ? n.felter : []))
+      .filter((felt) => vaerdier[felt.noegle]?.trim())
+      .map((felt) => [felt.noegle, visVaerdi(felt, vaerdier[felt.noegle])])
+  );
+
   // Fremdriften måles mod den korteste vej, der er tilbage. Den er ikke
   // nødvendigvis den, man ender med at gå, men den er ærlig: linjen kan aldrig
   // vise længere, end man faktisk er.
@@ -80,7 +104,21 @@ export function Interaktiv({
     .map((v, i) => ({ ...v, i, node: efterNoegle.get(v.noegle) }))
     .filter((v) => v.svar && v.node);
 
-  const eyebrow = erSlut ? "Sådan ender det" : aktuel.type === "question" ? "Spørgsmål" : `Trin ${trinNr}`;
+  const eyebrow = erSlut
+    ? "Sådan ender det"
+    : aktuel.type === "question"
+      ? "Spørgsmål"
+      : aktuel.type === "input"
+        ? "Udfyld"
+        : aktuel.type === "send-anmodning"
+          ? "Send anmodning"
+          : `Trin ${trinNr}`;
+
+  // Felterne, træneren har udfyldt på vejen hertil — til opsummeringen før en
+  // anmodning sendes.
+  const udfyldteFelter = historik
+    .map((v) => efterNoegle.get(v.noegle))
+    .flatMap((n) => (n?.type === "input" ? n.felter : []));
 
   return (
     <div>
@@ -160,13 +198,7 @@ export function Interaktiv({
                 aktuel.type === "question" ? "bg-slate-900 text-white" : f.boble
               }`}
             >
-              <GuideIkon
-                navn={aktuel.ikon}
-                reserve={
-                  erSlut && aktuel.farve !== "green" ? "alert-triangle" : STANDARD_IKON[aktuel.type]
-                }
-                className="size-6"
-              />
+              <GuideIkon navn={aktuel.ikon} reserve={standardIkon(aktuel.type, aktuel.farve)} className="size-6" />
             </span>
             <p className={`text-xs font-bold uppercase tracking-[0.16em] ${erSlut ? f.accent : "text-slate-500"}`}>
               {eyebrow}
@@ -180,11 +212,11 @@ export function Interaktiv({
               erSlut ? f.tekst : "text-slate-950"
             }`}
           >
-            {aktuel.overskrift}
+            {udfyld(aktuel.overskrift, tekstVaerdier)}
           </h2>
 
           <Markdown
-            tekst={aktuel.broedtekst}
+            tekst={udfyld(aktuel.broedtekst, tekstVaerdier)}
             className={`vb-guide-tekst mt-3 text-[1.05rem] leading-7 ${erSlut ? f.tekst : "text-slate-700"}`}
           />
 
@@ -196,6 +228,12 @@ export function Interaktiv({
               loading="lazy"
               className="mt-5 w-full rounded-2xl border border-slate-200 bg-slate-50 object-contain"
             />
+          )}
+
+          {aktuel.handlinger.length > 0 && (
+            <div className="mt-6">
+              <HandlingKnapper handlinger={aktuel.handlinger} vaerdier={tekstVaerdier} />
+            </div>
           )}
 
           <div className="mt-7">
@@ -224,11 +262,37 @@ export function Interaktiv({
               <button
                 type="button"
                 onClick={() => frem(null)}
-                className="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#e8191f] px-5 text-lg font-bold text-white shadow-sm transition-[background-color,transform] hover:bg-[#a50d12] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#e8191f]/30 sm:w-auto sm:min-w-64"
+                className={
+                  aktuel.handlinger.some((h) => h.primaer)
+                    ? "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 text-lg font-bold text-slate-800 transition-colors hover:border-slate-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-slate-900/15 sm:w-auto sm:min-w-64"
+                    : PRIMAER_KNAP
+                }
               >
                 Det har jeg gjort
                 <IconArrowRight aria-hidden="true" className="size-5" stroke={2.4} />
               </button>
+            )}
+
+            {aktuel.type === "input" && (
+              <InputFormular
+                key={aktuel.noegle}
+                felter={aktuel.felter}
+                vaerdier={vaerdier}
+                onFaerdig={(nye) => {
+                  saetVaerdier(nye);
+                  frem(null);
+                }}
+              />
+            )}
+
+            {aktuel.type === "send-anmodning" && (
+              <AnmodningFormular
+                key={aktuel.noegle}
+                felter={udfyldteFelter}
+                vaerdier={vaerdier}
+                send={(navn, mail, hp) => sendAnmodning(aktuel.noegle, navn, mail, hp)}
+                onSendt={() => frem(null)}
+              />
             )}
 
             {erSlut && (
@@ -245,5 +309,167 @@ export function Interaktiv({
         </div>
       </article>
     </div>
+  );
+}
+
+const INPUT_TYPE: Record<InputFelt["type"], string> = {
+  tekst: "text",
+  tal: "text",
+  dato: "date",
+  tid: "time",
+};
+
+function InputFormular({
+  felter,
+  vaerdier,
+  onFaerdig,
+}: {
+  felter: InputFelt[];
+  vaerdier: Record<string, string>;
+  onFaerdig: (nye: Record<string, string>) => void;
+}) {
+  const [udkast, setUdkast] = useState<Record<string, string>>(() =>
+    Object.fromEntries(felter.map((f) => [f.noegle, vaerdier[f.noegle] ?? ""]))
+  );
+  const [fejl, setFejl] = useState<Record<string, string>>({});
+
+  function fortsaet(e: React.FormEvent) {
+    e.preventDefault();
+    const nyeFejl: Record<string, string> = {};
+    for (const f of felter) {
+      const t = tjekVaerdi(f, udkast[f.noegle] ?? "");
+      if (t) nyeFejl[f.noegle] = t;
+    }
+    setFejl(nyeFejl);
+    if (Object.keys(nyeFejl).length === 0) onFaerdig({ ...vaerdier, ...udkast });
+  }
+
+  return (
+    <form onSubmit={fortsaet} noValidate>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {felter.map((f) => (
+          <label key={f.noegle} className={f.type === "tekst" ? "block sm:col-span-2" : "block"}>
+            <span className="text-sm font-semibold text-slate-800">
+              {f.label}
+              {f.paakraevet && <span className="text-[#e8191f]"> *</span>}
+            </span>
+            <input
+              type={INPUT_TYPE[f.type]}
+              inputMode={f.type === "tal" ? "numeric" : undefined}
+              value={udkast[f.noegle] ?? ""}
+              onChange={(e) => setUdkast((u) => ({ ...u, [f.noegle]: e.target.value }))}
+              aria-invalid={fejl[f.noegle] ? true : undefined}
+              className={`${FELT} ${fejl[f.noegle] ? "border-[#e8191f]" : ""}`}
+            />
+            {fejl[f.noegle] && (
+              <span role="alert" className="mt-1 block text-sm font-semibold text-[#a50d12]">
+                {fejl[f.noegle]}
+              </span>
+            )}
+          </label>
+        ))}
+      </div>
+      <button type="submit" className={`mt-6 ${PRIMAER_KNAP}`}>
+        Fortsæt
+        <IconArrowRight aria-hidden="true" className="size-5" stroke={2.4} />
+      </button>
+    </form>
+  );
+}
+
+function AnmodningFormular({
+  felter,
+  vaerdier,
+  send,
+  onSendt,
+}: {
+  felter: InputFelt[];
+  vaerdier: Record<string, string>;
+  send: (navn: string, mail: string, honeypot: string) => Promise<Svar>;
+  onSendt: () => void;
+}) {
+  const [navn, setNavn] = useState("");
+  const [mail, setMail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [fejl, setFejl] = useState<string | null>(null);
+  const [sender, setSender] = useState(false);
+
+  const udfyldte = felter.filter((f) => vaerdier[f.noegle]?.trim());
+
+  async function indsend(e: React.FormEvent) {
+    e.preventDefault();
+    setSender(true);
+    setFejl(null);
+    try {
+      const svar = await send(navn, mail, honeypot);
+      if (svar.ok) onSendt();
+      else setFejl(svar.fejl);
+    } catch (err) {
+      console.error("Anmodningen kunne ikke sendes:", err);
+      setFejl("Anmodningen kunne ikke sendes. Prøv igen.");
+    } finally {
+      setSender(false);
+    }
+  }
+
+  return (
+    <form onSubmit={indsend}>
+      {udfyldte.length > 0 && (
+        <dl className="mb-5 grid gap-x-4 gap-y-1.5 rounded-2xl bg-slate-50 p-4 text-sm ring-1 ring-slate-200 sm:grid-cols-[auto_1fr]">
+          {udfyldte.map((f) => (
+            <div key={f.noegle} className="contents">
+              <dt className="text-slate-500">{f.label}</dt>
+              <dd className="font-semibold text-slate-900">{visVaerdi(f, vaerdier[f.noegle])}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className="text-sm font-semibold text-slate-800">
+            Dit navn <span className="text-[#e8191f]">*</span>
+          </span>
+          <input
+            required
+            autoComplete="name"
+            value={navn}
+            onChange={(e) => setNavn(e.target.value)}
+            className={FELT}
+          />
+        </label>
+        <label className="block">
+          <span className="text-sm font-semibold text-slate-800">
+            Din mail <span className="text-[#e8191f]">*</span>
+          </span>
+          <input
+            required
+            type="email"
+            autoComplete="email"
+            value={mail}
+            onChange={(e) => setMail(e.target.value)}
+            className={FELT}
+          />
+        </label>
+        {/* Honeypot: skjult for mennesker, udfyldt af robotter. */}
+        <label className="absolute -left-[9999px]" aria-hidden="true">
+          Hjemmeside
+          <input tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
+        </label>
+      </div>
+
+      <p className="mt-3 text-sm text-slate-500">Du får svar på mail, når anmodningen er behandlet.</p>
+
+      {fejl && (
+        <p role="alert" className="mt-3 rounded-xl bg-[#fdeced] px-4 py-3 text-sm font-semibold text-[#a50d12]">
+          {fejl}
+        </p>
+      )}
+
+      <button type="submit" disabled={sender} className={`mt-5 ${PRIMAER_KNAP}`}>
+        {sender ? "Sender…" : "Send anmodning"}
+        {!sender && <IconArrowRight aria-hidden="true" className="size-5" stroke={2.4} />}
+      </button>
+    </form>
   );
 }

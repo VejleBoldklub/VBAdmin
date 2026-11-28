@@ -6,7 +6,13 @@
 // Tabellerne står i supabase/vejledninger.sql. Felterne her hedder som i
 // databasen, men i camelCase; oversættelsen sker ét sted, i data.ts.
 
-export const NODE_TYPER = ["step", "question", "end"] as const;
+//   step            gør noget, og gå videre
+//   question        ja/nej
+//   input           træneren udfylder felter (kampnr, dato …), som senere trin
+//                   kan bruge i mail- og sms-tekster med {{noegle}}
+//   send-anmodning  felterne sendes til klubben som en anmodning
+//   end             her slutter vejen
+export const NODE_TYPER = ["step", "question", "input", "send-anmodning", "end"] as const;
 export type NodeType = (typeof NODE_TYPER)[number];
 
 export const NODE_FARVER = ["neutral", "red", "green", "warning"] as const;
@@ -15,6 +21,8 @@ export type NodeFarve = (typeof NODE_FARVER)[number];
 export const NODE_TYPE_NAVNE: Record<NodeType, string> = {
   step: "Trin",
   question: "Spørgsmål (ja/nej)",
+  input: "Udfyld felter",
+  "send-anmodning": "Send anmodning",
   end: "Slut",
 };
 
@@ -23,6 +31,52 @@ export const NODE_FARVE_NAVNE: Record<NodeFarve, string> = {
   red: "Rød (vigtigt)",
   green: "Grøn (løst)",
   warning: "Gul (bemærk)",
+};
+
+// En knap på et trin.
+//   ring    tel:     vaerdi er telefonnummeret
+//   sms     sms:     vaerdi er nummeret, mailtekst bruges som besked
+//   mail    mailto:  vaerdi er adressen, med forudfyldt emne og tekst
+//   link    https:   åbnes i en ny fane
+//   kopier           vaerdi er teksten, der kopieres
+// Tekster kan indeholde {{noegle}} fra tidligere udfyldte felter.
+export const HANDLING_TYPER = ["ring", "mail", "sms", "link", "kopier"] as const;
+export type HandlingType = (typeof HANDLING_TYPER)[number];
+
+export const HANDLING_TYPE_NAVNE: Record<HandlingType, string> = {
+  ring: "Ring op",
+  mail: "Skriv mail",
+  sms: "Send sms",
+  link: "Åbn link",
+  kopier: "Kopiér tekst",
+};
+
+export type Handling = {
+  type: HandlingType;
+  label: string;
+  vaerdi: string;
+  mailemne: string;
+  mailtekst: string;
+  // Primær er den store røde knap; sekundær en lys knap ved siden af.
+  primaer: boolean;
+};
+
+export const FELT_TYPER = ["tekst", "tal", "dato", "tid"] as const;
+export type FeltType = (typeof FELT_TYPER)[number];
+
+export const FELT_TYPE_NAVNE: Record<FeltType, string> = {
+  tekst: "Tekst",
+  tal: "Tal",
+  dato: "Dato",
+  tid: "Tidspunkt",
+};
+
+// Et felt på et input-trin. Nøglen er det, der skrives i {{…}}.
+export type InputFelt = {
+  noegle: string;
+  label: string;
+  type: FeltType;
+  paakraevet: boolean;
 };
 
 export type GuideNode = {
@@ -40,6 +94,9 @@ export type GuideNode = {
   naeste: string | null;
   ja: string | null;
   nej: string | null;
+  handlinger: Handling[];
+  // Kun på input-trin.
+  felter: InputFelt[];
 };
 
 export type GuideMeta = {
@@ -61,6 +118,7 @@ export type Guide = GuideMeta & { noder: GuideNode[] };
 
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const NOEGLE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+export const FELT_NOEGLE = /^[a-z][a-z0-9_]{0,29}$/;
 
 export const MAKS = {
   slug: 80,
@@ -71,6 +129,14 @@ export const MAKS = {
   broedtekst: 2000,
   noder: 80,
   minutter: 240,
+  handlinger: 6,
+  handlingLabel: 60,
+  handlingVaerdi: 500,
+  mailemne: 200,
+  mailtekst: 2000,
+  felter: 12,
+  feltLabel: 80,
+  feltVaerdi: 500,
 } as const;
 
 export function erNodeType(v: unknown): v is NodeType {
@@ -79,6 +145,19 @@ export function erNodeType(v: unknown): v is NodeType {
 
 export function erNodeFarve(v: unknown): v is NodeFarve {
   return typeof v === "string" && NODE_FARVER.some((f) => f === v);
+}
+
+export function erHandlingType(v: unknown): v is HandlingType {
+  return typeof v === "string" && HANDLING_TYPER.some((t) => t === v);
+}
+
+export function erFeltType(v: unknown): v is FeltType {
+  return typeof v === "string" && FELT_TYPER.some((t) => t === v);
+}
+
+// Trin, der fører videre med én pil, som et almindeligt trin.
+export function harNaeste(type: NodeType): boolean {
+  return type === "step" || type === "input" || type === "send-anmodning";
 }
 
 // Slug ud fra en titel: "Oprette træningskamp" → "oprette-traeningskamp".
@@ -103,8 +182,8 @@ export function startNode(noder: GuideNode[]): GuideNode | null {
 }
 
 // De trin, et trin peger videre til, med etiketten på pilen.
-export function udgange(node: GuideNode): { til: string; etiket: "Ja" | "Nej" | null }[] {
-  if (node.type === "step") return node.naeste ? [{ til: node.naeste, etiket: null }] : [];
+export function udgange(node: Pick<GuideNode, "type" | "naeste" | "ja" | "nej">): { til: string; etiket: "Ja" | "Nej" | null }[] {
+  if (harNaeste(node.type)) return node.naeste ? [{ til: node.naeste, etiket: null }] : [];
   if (node.type === "question") {
     const ud: { til: string; etiket: "Ja" | "Nej" | null }[] = [];
     if (node.ja) ud.push({ til: node.ja, etiket: "Ja" });
