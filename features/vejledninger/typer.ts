@@ -109,6 +109,7 @@ export type GuideMeta = {
   estimeretMinutter: number | null;
   sortering: number;
   publiceret: boolean;
+  oprettetAt: string;
   opdateretAt: string;
 };
 
@@ -198,7 +199,7 @@ export function udgange(node: Pick<GuideNode, "type" | "naeste" | "ja" | "nej">)
 // ikke kunne gemmes.
 export type NodeInput = Omit<GuideNode, "billedeUrl">;
 
-export type GuideInput = Omit<GuideMeta, "id" | "opdateretAt"> & { noder: NodeInput[] };
+export type GuideInput = Omit<GuideMeta, "id" | "oprettetAt" | "opdateretAt"> & { noder: NodeInput[] };
 
 // Svaret fra adminfladens handlinger. Ligger her og ikke i actions.ts, fordi
 // et "use server"-modul kun må eksportere handlinger.
