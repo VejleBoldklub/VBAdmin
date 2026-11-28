@@ -9,6 +9,10 @@ import { udgange, type GuideNode } from "./typer";
 
 export const FELT_BREDDE = 260;
 
+// Kick-off-pillen over første trin. Den er ikke et trin i vejledningen, men et
+// fast startpunkt i diagrammet, så første trin kan beholde sit eget indhold.
+export const START = { noegle: "__start", bredde: 176, hoejde: 50 } as const;
+
 const ETIKET = { bredde: 46, hoejde: 26 };
 
 export type Punkt = { x: number; y: number };
@@ -18,6 +22,7 @@ export type LagtFelt = {
   // Øverste venstre hjørne.
   x: number;
   y: number;
+  bredde: number;
   hoejde: number;
 };
 
@@ -45,6 +50,11 @@ export function laegUd(noder: GuideNode[], hoejder: Record<string, number>): Lay
     g.setNode(node.noegle, { width: FELT_BREDDE, height: hoejder[node.noegle] ?? 96 });
   }
 
+  if (noder[0]) {
+    g.setNode(START.noegle, { width: START.bredde, height: START.hoejde });
+    g.setEdge(START.noegle, noder[0].noegle, { width: 0, height: 0, minlen: 1 }, "naeste");
+  }
+
   for (const node of noder) {
     for (const ud of udgange(node)) {
       if (!findes.has(ud.til) || ud.til === node.noegle) continue;
@@ -61,15 +71,11 @@ export function laegUd(noder: GuideNode[], hoejder: Record<string, number>): Lay
 
   dagre.layout(g);
 
-  const felter: LagtFelt[] = noder.map((node) => {
-    const n = g.node(node.noegle);
-    const hoejde = hoejder[node.noegle] ?? 96;
-    return {
-      noegle: node.noegle,
-      x: (n.x ?? 0) - FELT_BREDDE / 2,
-      y: (n.y ?? 0) - hoejde / 2,
-      hoejde,
-    };
+  const felter: LagtFelt[] = [...(noder[0] ? [START.noegle] : []), ...noder.map((n) => n.noegle)].map((noegle) => {
+    const n = g.node(noegle);
+    const bredde = n.width;
+    const hoejde = n.height;
+    return { noegle, x: (n.x ?? 0) - bredde / 2, y: (n.y ?? 0) - hoejde / 2, bredde, hoejde };
   });
 
   const yFor = new Map(felter.map((f) => [f.noegle, f.y]));
@@ -123,4 +129,35 @@ export function bloedSti(punkter: Punkt[], radius = 14): string {
 
   const sidste = punkter[punkter.length - 1];
   return `${d} L ${sidste.x} ${sidste.y}`;
+}
+
+// Trinnumre til diagrammet: 1, 2, 3 … i den rækkefølge, man møder trinene, når
+// man følger Ja-vejen først og derefter Nej. Kun de trin, træneren selv gør
+// noget ved (trin, felter og anmodning) får et nummer; spørgsmål og slut-trin
+// har deres egen form.
+export function trinNumre(noder: GuideNode[]): Map<string, number> {
+  const efterNoegle = new Map(noder.map((n) => [n.noegle, n]));
+  const set = new Set<string>();
+  const numre = new Map<string, number>();
+
+  const besoeg = (noegle: string) => {
+    const stak = [noegle];
+    while (stak.length > 0) {
+      const k = stak.pop()!;
+      if (set.has(k)) continue;
+      const node = efterNoegle.get(k);
+      if (!node) continue;
+      set.add(k);
+      if (node.type === "step" || node.type === "input" || node.type === "send-anmodning") {
+        numre.set(k, numre.size + 1);
+      }
+      // Lagt på stakken baglæns, så Ja/næste besøges først.
+      const ud = udgange(node).map((u) => u.til);
+      for (let i = ud.length - 1; i >= 0; i--) stak.push(ud[i]);
+    }
+  };
+
+  if (noder[0]) besoeg(noder[0].noegle);
+  for (const n of noder) besoeg(n.noegle);
+  return numre;
 }
