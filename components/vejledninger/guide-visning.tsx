@@ -3,10 +3,11 @@
 import "./vejledninger.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { IconHierarchy2, IconPrinter, IconStairs } from "@tabler/icons-react";
-import type { GuideNode } from "@/features/vejledninger/typer";
+import { harNaeste, type GuideNode } from "@/features/vejledninger/typer";
 import { afstandTilSlut, vejTil, type Valg } from "@/features/vejledninger/validering";
 import { Diagram } from "./diagram";
-import { Interaktiv } from "./interaktiv";
+import { sendAnmodning as sendAnmodningTilServer } from "@/features/vejledninger/anmodning";
+import { Interaktiv, type SendAnmodning } from "./interaktiv";
 
 // En vejledning med begge visninger: trin for trin og diagram.
 //
@@ -31,6 +32,9 @@ type Props = {
   udskrivHref?: string;
   // Den fulde side åbnet fra embed-knappen: udskriv med det samme.
   udskrivVedStart?: boolean;
+  // Den publicerede vejlednings adresse. Uden den — i editoren — sendes en
+  // anmodning ikke, men forhåndsvisningen går videre, som om den var sendt.
+  guideSlug?: string;
 };
 
 export function GuideVisning({
@@ -40,12 +44,19 @@ export function GuideVisning({
   kunInteraktiv = false,
   udskrivHref,
   udskrivVedStart = false,
+  guideSlug,
 }: Props) {
   const [visning, setVisning] = useState<Visning>(startVisning);
   const [historikRaa, setHistorik] = useState<Valg[]>(() =>
     noder[0] ? [{ noegle: noder[0].noegle, svar: null }] : []
   );
   const [retning, setRetning] = useState<"frem" | "tilbage">("frem");
+  const [vaerdier, setVaerdier] = useState<Record<string, string>>({});
+
+  const sendAnmodning: SendAnmodning = guideSlug
+    ? (noegle, navn, mail, honeypot) =>
+        sendAnmodningTilServer(guideSlug, noegle, vaerdier, navn, mail, honeypot)
+    : async () => ({ ok: true });
 
   const afstand = useMemo(() => afstandTilSlut(noder), [noder]);
 
@@ -66,7 +77,7 @@ export function GuideVisning({
   function frem(svar: "Ja" | "Nej" | null) {
     if (!aktuel) return;
     const til =
-      aktuel.type === "step" ? aktuel.naeste : svar === "Ja" ? aktuel.ja : svar === "Nej" ? aktuel.nej : null;
+      harNaeste(aktuel.type) ? aktuel.naeste : svar === "Ja" ? aktuel.ja : svar === "Nej" ? aktuel.nej : null;
     if (!til || !efterNoegle.has(til)) return;
 
     setRetning("frem");
@@ -89,6 +100,7 @@ export function GuideVisning({
     if (!noder[0]) return;
     setRetning("tilbage");
     setHistorik([{ noegle: noder[0].noegle, svar: null }]);
+    setVaerdier({});
   }
 
   function vaelgIDiagram(noegle: string) {
@@ -155,6 +167,9 @@ export function GuideVisning({
             historik={historik}
             retning={retning}
             afstand={afstand}
+            vaerdier={vaerdier}
+            saetVaerdier={setVaerdier}
+            sendAnmodning={sendAnmodning}
             frem={frem}
             tilbage={tilbage}
             gaaTil={gaaTil}

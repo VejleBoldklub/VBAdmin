@@ -118,3 +118,23 @@ export function GuideIkon({
   const Komponent = (navn && IKONER[navn]) || IKONER[reserve] || IconRoute;
   return <Komponent aria-hidden="true" className={className} stroke={stroke} />;
 }
+
+// Ikonet, et trin får, når der ikke er valgt et. Ét sted, så kortet,
+// diagrammet og editoren viser det samme.
+export function standardIkon(
+  type: "step" | "question" | "input" | "send-anmodning" | "end",
+  farve: string
+): string {
+  switch (type) {
+    case "question":
+      return "help-circle";
+    case "input":
+      return "forms";
+    case "send-anmodning":
+      return "mail";
+    case "end":
+      return farve === "green" ? "circle-check" : "alert-triangle";
+    default:
+      return "clipboard-check";
+  }
+}

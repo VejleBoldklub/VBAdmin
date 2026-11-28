@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { AdminPageShell } from "@/components/admin-page-shell";
+import { antalNyeAnmodninger } from "@/features/vejledninger/anmodninger-data";
 import { hentAlleGuides } from "@/features/vejledninger/data";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { GuideListe } from "./guide-liste";
@@ -10,7 +12,10 @@ import { GuideListe } from "./guide-liste";
 export const dynamic = "force-dynamic";
 
 export default async function VejledningerAdmin() {
-  const { guides, fejl } = await hentAlleGuides(supabaseAdmin);
+  const [{ guides, fejl }, nye] = await Promise.all([
+    hentAlleGuides(supabaseAdmin),
+    antalNyeAnmodninger(supabaseAdmin),
+  ]);
 
   return (
     <AdminPageShell eyebrow="Vejledninger" title="Vejledninger til trænerne">
@@ -27,6 +32,16 @@ export default async function VejledningerAdmin() {
         </a>
         , og en vejledning kan først publiceres, når alle veje ender i et slut-trin.
       </p>
+
+      <Link
+        href="/admin/vejledninger/anmodninger"
+        className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+      >
+        Anmodninger
+        {nye > 0 && (
+          <span className="rounded-full bg-red-700 px-2 py-0.5 text-xs font-bold text-white tabular-nums">{nye} nye</span>
+        )}
+      </Link>
 
       {fejl && (
         <div role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">

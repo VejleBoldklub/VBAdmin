@@ -1,4 +1,4 @@
-import type { GuideNode, NodeInput, NodeType } from "@/features/vejledninger/typer";
+import { harNaeste, type GuideNode, type NodeInput, type NodeType } from "@/features/vejledninger/typer";
 
 // Editorens udgave af et trin.
 //
@@ -43,9 +43,11 @@ export function tilNoder(noder: EditorNode[]): GuideNode[] {
     broedtekst: n.broedtekst,
     billedeSti: n.billedeSti,
     billedeUrl: n.billedeUrl,
-    naeste: n.type === "step" ? til(n.naeste) : null,
+    naeste: harNaeste(n.type) ? til(n.naeste) : null,
     ja: n.type === "question" ? til(n.ja) : null,
     nej: n.type === "question" ? til(n.nej) : null,
+    handlinger: n.handlinger,
+    felter: n.type === "input" ? n.felter : [],
   }));
 }
 
@@ -61,10 +63,26 @@ export function tilInput(noder: EditorNode[]): NodeInput[] {
     naeste: n.naeste,
     ja: n.ja,
     nej: n.nej,
+    handlinger: n.handlinger,
+    felter: n.felter,
   }));
 }
 
-const PRAEFIKS: Record<NodeType, string> = { step: "s", question: "q", end: "e" };
+const PRAEFIKS: Record<NodeType, string> = {
+  step: "s",
+  question: "q",
+  input: "i",
+  "send-anmodning": "a",
+  end: "e",
+};
+
+const STANDARD_OVERSKRIFT: Record<NodeType, string> = {
+  step: "Nyt trin",
+  question: "Nyt spørgsmål?",
+  input: "Udfyld oplysningerne",
+  "send-anmodning": "Send anmodningen",
+  end: "Færdig",
+};
 
 // Den første ledige nøgle af formen s1, s2 … for et nyt trin.
 export function naesteNoegle(noder: EditorNode[], type: NodeType): string {
@@ -82,12 +100,22 @@ export function nytTrin(noder: EditorNode[], type: NodeType): EditorNode {
     type,
     farve: type === "end" ? "green" : "neutral",
     ikon: null,
-    overskrift: type === "question" ? "Nyt spørgsmål?" : type === "end" ? "Færdig" : "Nyt trin",
+    overskrift: STANDARD_OVERSKRIFT[type],
     broedtekst: "",
     billedeSti: null,
     billedeUrl: null,
     naeste: null,
     ja: null,
     nej: null,
+    handlinger: [],
+    felter: type === "input" ? [{ noegle: naesteFeltNoegle(noder), label: "Kampnr.", type: "tekst", paakraevet: true }] : [],
   };
+}
+
+// En feltnøgle, der ikke er brugt endnu i vejledningen: felt1, felt2 …
+export function naesteFeltNoegle(noder: EditorNode[]): string {
+  const brugt = new Set(noder.flatMap((n) => n.felter.map((f) => f.noegle)));
+  for (let i = 1; ; i++) {
+    if (!brugt.has(`felt${i}`)) return `felt${i}`;
+  }
 }

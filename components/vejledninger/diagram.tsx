@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconMinus, IconPlus, IconArrowsMinimize } from "@tabler/icons-react";
 import { bloedSti, FELT_BREDDE, laegUd } from "@/features/vejledninger/diagram-layout";
-import { GuideIkon } from "@/features/vejledninger/ikoner";
+import { GuideIkon, standardIkon } from "@/features/vejledninger/ikoner";
+import { HANDLING_TYPE_NAVNE } from "@/features/vejledninger/typer";
 import { renTekst } from "@/features/vejledninger/markdown";
 import type { GuideNode } from "@/features/vejledninger/typer";
 import { FARVE, PIL_FARVE } from "./udseende";
@@ -287,7 +288,16 @@ function Felt({
         ? `${f.flade} ${f.kant} ${f.tekst}`
         : "border-slate-200 bg-white text-slate-950";
 
-  const eyebrow = node.type === "question" ? "Spørgsmål" : node.type === "end" ? "Slut" : null;
+  const eyebrow =
+    node.type === "question"
+      ? "Spørgsmål"
+      : node.type === "end"
+        ? "Slut"
+        : node.type === "input"
+          ? "Udfyld"
+          : node.type === "send-anmodning"
+            ? "Send anmodning"
+            : null;
 
   const indhold = (
     <>
@@ -300,15 +310,7 @@ function Felt({
         >
           <GuideIkon
             navn={node.ikon}
-            reserve={
-              node.type === "question"
-                ? "help-circle"
-                : node.type === "end"
-                  ? node.farve === "green"
-                    ? "circle-check"
-                    : "alert-triangle"
-                  : "clipboard-check"
-            }
+            reserve={standardIkon(node.type, node.farve)}
             className="size-[18px]"
             stroke={2}
           />
@@ -331,6 +333,25 @@ function Felt({
               }`}
             >
               {uddrag}
+            </p>
+          )}
+          {(node.handlinger.length > 0 || node.felter.length > 0) && (
+            <p className="mt-1.5 flex flex-wrap gap-1">
+              {node.felter.length > 0 && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600">
+                  {node.felter.length} {node.felter.length === 1 ? "felt" : "felter"}
+                </span>
+              )}
+              {node.handlinger.map((h, i) => (
+                <span
+                  key={i}
+                  className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                    h.primaer ? "bg-[#e8191f] text-white" : "bg-white/70 text-slate-700 ring-1 ring-slate-200"
+                  }`}
+                >
+                  {HANDLING_TYPE_NAVNE[h.type]}
+                </span>
+              ))}
             </p>
           )}
         </div>
