@@ -1,163 +1,135 @@
-import dagre from "@dagrejs/dagre";
-import { udgange, type GuideNode } from "./typer";
+import { harNaeste, type GuideNode } from "./typer";
 
-// Placering af diagrammets felter og pile, beregnet med dagre.
+// Placering af diagrammets kort i et fast kolonnegitter.
 //
-// Felternes højde afhænger af teksten og måles i browseren, før layoutet
-// beregnes; bredden er fast. dagre lægger felterne i lag oppefra og ned og
-// trækker pilene uden om hinanden, også når en vej går tilbage i en løkke.
+// Hovedvejen — fra første trin og videre ad "næste" og Ja — står i én lige
+// kolonne. Et Nej fører til højre, til et kort i samme række, og en gren
+// fortsætter nedad i sin egen kolonne. Alle kort er lige store, så diagrammet
+// kan læses som en tabel: én række pr. skridt.
+//
+// En pil, der ville gå tilbage op i diagrammet (en løkke) eller på tværs over
+// andre kort, tegnes ikke. Kortet får i stedet en note: "↻ start derefter
+// forfra" eller "↻ tilbage til trin 3". Lange pile på kryds og tværs gjorde
+// diagrammet sværere at læse end selve vejledningen.
 
-export const FELT_BREDDE = 260;
+export type Placering = { kol: number; raekke: number };
 
-// Kick-off-pillen over første trin. Den er ikke et trin i vejledningen, men et
-// fast startpunkt i diagrammet, så første trin kan beholde sit eget indhold.
-export const START = { noegle: "__start", bredde: 176, hoejde: 50 } as const;
-
-const ETIKET = { bredde: 46, hoejde: 26 };
-
-export type Punkt = { x: number; y: number };
-
-export type LagtFelt = {
-  noegle: string;
-  // Øverste venstre hjørne.
-  x: number;
-  y: number;
-  bredde: number;
-  hoejde: number;
-};
-
-export type LagtPil = {
-  id: string;
+export type Kant = {
   fra: string;
   til: string;
   etiket: "Ja" | "Nej" | null;
-  punkter: Punkt[];
-  etiketPunkt: Punkt | null;
-  // Peger opad: en vej, der går tilbage til et tidligere trin.
-  tilbage: boolean;
 };
 
-export type Layout = { felter: LagtFelt[]; pile: LagtPil[]; bredde: number; hoejde: number };
+export type Gitter = {
+  placering: Map<string, Placering>;
+  kanter: Kant[];
+  noter: Map<string, string>;
+  // Trinnumre på hovedvejen. Sidegrene og spørgsmål/slut får intet nummer.
+  numre: Map<string, number>;
+  kolonner: number;
+  raekker: number;
+};
 
-export function laegUd(noder: GuideNode[], hoejder: Record<string, number>): Layout {
-  const g = new dagre.graphlib.Graph({ multigraph: true });
-  g.setGraph({ rankdir: "TB", nodesep: 56, ranksep: 72, edgesep: 28, marginx: 28, marginy: 28 });
-  g.setDefaultEdgeLabel(() => ({}));
-
-  const findes = new Set(noder.map((n) => n.noegle));
-
-  for (const node of noder) {
-    g.setNode(node.noegle, { width: FELT_BREDDE, height: hoejder[node.noegle] ?? 96 });
-  }
-
-  if (noder[0]) {
-    g.setNode(START.noegle, { width: START.bredde, height: START.hoejde });
-    g.setEdge(START.noegle, noder[0].noegle, { width: 0, height: 0, minlen: 1 }, "naeste");
-  }
-
-  for (const node of noder) {
-    for (const ud of udgange(node)) {
-      if (!findes.has(ud.til) || ud.til === node.noegle) continue;
-      g.setEdge(
-        node.noegle,
-        ud.til,
-        ud.etiket
-          ? { width: ETIKET.bredde, height: ETIKET.hoejde, labelpos: "c" }
-          : { width: 0, height: 0 },
-        ud.etiket ?? "naeste"
-      );
-    }
-  }
-
-  dagre.layout(g);
-
-  const felter: LagtFelt[] = [...(noder[0] ? [START.noegle] : []), ...noder.map((n) => n.noegle)].map((noegle) => {
-    const n = g.node(noegle);
-    const bredde = n.width;
-    const hoejde = n.height;
-    return { noegle, x: (n.x ?? 0) - bredde / 2, y: (n.y ?? 0) - hoejde / 2, bredde, hoejde };
-  });
-
-  const yFor = new Map(felter.map((f) => [f.noegle, f.y]));
-
-  const pile: LagtPil[] = g.edges().map((e) => {
-    const kant = g.edge(e);
-    const etiket = e.name === "Ja" || e.name === "Nej" ? e.name : null;
-    return {
-      id: `${e.v}-${e.name}-${e.w}`,
-      fra: e.v,
-      til: e.w,
-      etiket,
-      punkter: kant.points ?? [],
-      etiketPunkt:
-        etiket && typeof kant.x === "number" && typeof kant.y === "number"
-          ? { x: kant.x, y: kant.y }
-          : null,
-      tilbage: (yFor.get(e.w) ?? 0) < (yFor.get(e.v) ?? 0),
-    };
-  });
-
-  const graf = g.graph();
-
-  return { felter, pile, bredde: graf.width ?? FELT_BREDDE, hoejde: graf.height ?? 100 };
+// Den vej, et trin fører videre ad i sin egen kolonne: næste eller Ja.
+function primaer(node: GuideNode): { til: string; etiket: "Ja" | null } | null {
+  if (harNaeste(node.type)) return node.naeste ? { til: node.naeste, etiket: null } : null;
+  if (node.type === "question") return node.ja ? { til: node.ja, etiket: "Ja" } : null;
+  return null;
 }
 
-// En SVG-sti gennem punkterne med runde knæk, så pilene ikke ligner et
-// regneark med streger.
-export function bloedSti(punkter: Punkt[], radius = 14): string {
-  if (punkter.length === 0) return "";
-  if (punkter.length < 3) {
-    return punkter.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-  }
-
-  let d = `M ${punkter[0].x} ${punkter[0].y}`;
-
-  for (let i = 1; i < punkter.length - 1; i++) {
-    const forrige = punkter[i - 1];
-    const p = punkter[i];
-    const naeste = punkter[i + 1];
-
-    const ind = Math.hypot(p.x - forrige.x, p.y - forrige.y);
-    const ud = Math.hypot(naeste.x - p.x, naeste.y - p.y);
-    const r = Math.min(radius, ind / 2, ud / 2);
-
-    const a = { x: p.x - ((p.x - forrige.x) / (ind || 1)) * r, y: p.y - ((p.y - forrige.y) / (ind || 1)) * r };
-    const b = { x: p.x + ((naeste.x - p.x) / (ud || 1)) * r, y: p.y + ((naeste.y - p.y) / (ud || 1)) * r };
-
-    d += ` L ${a.x} ${a.y} Q ${p.x} ${p.y} ${b.x} ${b.y}`;
-  }
-
-  const sidste = punkter[punkter.length - 1];
-  return `${d} L ${sidste.x} ${sidste.y}`;
-}
-
-// Trinnumre til diagrammet: 1, 2, 3 … i den rækkefølge, man møder trinene, når
-// man følger Ja-vejen først og derefter Nej. Kun de trin, træneren selv gør
-// noget ved (trin, felter og anmodning) får et nummer; spørgsmål og slut-trin
-// har deres egen form.
-export function trinNumre(noder: GuideNode[]): Map<string, number> {
+export function placerKort(noder: GuideNode[]): Gitter {
   const efterNoegle = new Map(noder.map((n) => [n.noegle, n]));
-  const set = new Set<string>();
-  const numre = new Map<string, number>();
+  const placering = new Map<string, Placering>();
+  const optaget = new Set<string>();
+  const kanter: Kant[] = [];
+  const henvisninger: { fra: string; til: string; svar: "Ja" | "Nej" | null }[] = [];
+  const hovedvej: string[] = [];
+  const grene: { fra: string; til: string; kol: number; raekke: number }[] = [];
 
-  const besoeg = (noegle: string) => {
-    const stak = [noegle];
-    while (stak.length > 0) {
-      const k = stak.pop()!;
-      if (set.has(k)) continue;
-      const node = efterNoegle.get(k);
-      if (!node) continue;
-      set.add(k);
-      if (node.type === "step" || node.type === "input" || node.type === "send-anmodning") {
-        numre.set(k, numre.size + 1);
+  const saet = (noegle: string, kol: number, raekke: number) => {
+    let r = raekke;
+    while (optaget.has(`${kol}:${r}`)) r++;
+    placering.set(noegle, { kol, raekke: r });
+    optaget.add(`${kol}:${r}`);
+    return r;
+  };
+
+  // En kæde: fra et kort og nedad i samme kolonne, så længe der er en primær
+  // vej til et kort, der ikke er placeret endnu.
+  const kaede = (start: string, kol: number, raekke: number, erHovedvej: boolean) => {
+    let noegle: string | null = start;
+    let r = raekke;
+    while (noegle) {
+      const node = efterNoegle.get(noegle);
+      if (!node) break;
+      r = saet(noegle, kol, r);
+      if (erHovedvej) hovedvej.push(noegle);
+
+      if (node.type === "question" && node.nej && efterNoegle.has(node.nej)) {
+        grene.push({ fra: noegle, til: node.nej, kol: kol + 1, raekke: r });
       }
-      // Lagt på stakken baglæns, så Ja/næste besøges først.
-      const ud = udgange(node).map((u) => u.til);
-      for (let i = ud.length - 1; i >= 0; i--) stak.push(ud[i]);
+
+      const videre = primaer(node);
+      if (!videre || !efterNoegle.has(videre.til)) break;
+      if (placering.has(videre.til)) {
+        henvisninger.push({ fra: noegle, til: videre.til, svar: videre.etiket });
+        break;
+      }
+      kanter.push({ fra: noegle, til: videre.til, etiket: videre.etiket });
+      noegle = videre.til;
+      r += 1;
     }
   };
 
-  if (noder[0]) besoeg(noder[0].noegle);
-  for (const n of noder) besoeg(n.noegle);
-  return numre;
+  if (noder[0]) kaede(noder[0].noegle, 0, 0, true);
+
+  // Nej-grenene først, når hovedvejen står, så et kort, der både kan nås ad
+  // hovedvejen og en gren, havner på hovedvejen.
+  for (let i = 0; i < grene.length; i++) {
+    const g = grene[i];
+    if (placering.has(g.til)) {
+      henvisninger.push({ fra: g.fra, til: g.til, svar: "Nej" });
+      continue;
+    }
+    kanter.push({ fra: g.fra, til: g.til, etiket: "Nej" });
+    kaede(g.til, g.kol, g.raekke, false);
+  }
+
+  // Trin, der ikke kan nås fra start, står nederst i første kolonne. Editoren
+  // advarer om dem; diagrammet skal bare ikke skjule dem.
+  const sidsteRaekke = Math.max(-1, ...[...placering.values()].map((p) => p.raekke));
+  let r = sidsteRaekke + 1;
+  for (const n of noder) if (!placering.has(n.noegle)) r = saet(n.noegle, 0, r) + 1;
+
+  const numre = new Map<string, number>();
+  for (const k of hovedvej) {
+    const t = efterNoegle.get(k)?.type;
+    if (t === "step" || t === "input" || t === "send-anmodning") numre.set(k, numre.size + 1);
+  }
+
+  const noter = new Map<string, string>();
+  for (const h of henvisninger) {
+    const maal = efterNoegle.get(h.til)!;
+    const fra = placering.get(h.fra)!;
+    const til = placering.get(h.til)!;
+    const nr = numre.get(h.til);
+    const hvor =
+      h.til === noder[0]?.noegle
+        ? "start derefter forfra"
+        : `${til.raekke <= fra.raekke ? "tilbage til" : "videre til"} ${
+            nr ? `trin ${nr}` : `“${maal.overskrift.length > 32 ? `${maal.overskrift.slice(0, 30)}…` : maal.overskrift}”`
+          }`;
+    const tekst = `${h.svar ? `${h.svar}: ` : ""}↻ ${hvor}`;
+    noter.set(h.fra, noter.has(h.fra) ? `${noter.get(h.fra)} · ${tekst}` : tekst);
+  }
+
+  const alle = [...placering.values()];
+  return {
+    placering,
+    kanter,
+    noter,
+    numre,
+    kolonner: Math.max(1, ...alle.map((p) => p.kol + 1)),
+    raekker: Math.max(1, ...alle.map((p) => p.raekke + 1)),
+  };
 }
