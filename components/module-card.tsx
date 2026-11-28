@@ -31,9 +31,12 @@ export function ModuleCard({
   const isReady = status === "Aktiv";
   const erLaast = laast && isReady;
 
+  // h-full, så kortet fylder sin gittercelle og alle kort i en række bliver lige
+  // høje. Indholdet står fra toppen i fast rækkefølge; den tomme plads samles
+  // nederst og skubber aldrig titlen ned.
   const className = erLaast
-    ? "flex min-h-40 flex-col rounded-2xl border border-slate-200 bg-slate-100 p-5"
-    : "flex min-h-40 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2";
+    ? "flex h-full min-h-40 flex-col rounded-2xl border border-slate-200 bg-slate-100 p-5"
+    : "flex h-full min-h-40 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-[border-color,box-shadow] hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2";
 
   const content = (
     <>
@@ -76,22 +79,24 @@ export function ModuleCard({
         )}
       </div>
 
-      <div className="mt-auto pt-6">
-        <h3
-          className={`text-lg font-bold tracking-tight ${
-            erLaast ? "text-slate-500" : "text-slate-950"
-          }`}
-        >
-          {title}
-        </h3>
-        <p
-          className={`mt-1.5 max-w-sm text-sm leading-6 ${
-            erLaast ? "text-slate-500" : "text-slate-600"
-          }`}
-        >
-          {description}
-        </p>
-      </div>
+      {/* Fast afstand fra mærkaterne, ikke mt-auto. Titlen skal stå i samme
+          højde i alle kort, uanset hvor lang beskrivelsen er. */}
+      <h3
+        className={`mt-6 text-lg font-bold tracking-tight ${
+          erLaast ? "text-slate-500" : "text-slate-950"
+        }`}
+      >
+        {title}
+      </h3>
+      {/* Højst to linjer, og altid plads til to (min-h-12 = 2 × leading-6), så
+          et kort med en kort beskrivelse ikke bliver lavere end naboen. */}
+      <p
+        className={`mt-1.5 line-clamp-2 min-h-12 max-w-sm text-sm leading-6 ${
+          erLaast ? "text-slate-500" : "text-slate-600"
+        }`}
+      >
+        {description}
+      </p>
     </>
   );
 

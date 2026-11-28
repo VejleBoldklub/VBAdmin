@@ -135,7 +135,7 @@ export default async function Home() {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid items-stretch gap-4 sm:grid-cols-2">
             {kort.map((module) => (
               <ModuleCard key={module.title} {...module} />
             ))}
