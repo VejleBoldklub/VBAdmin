@@ -178,7 +178,9 @@ export function GuideVisning({
           />
         ) : (
           <div className="vb-fade">
-            <Diagram noder={noder} aktiv={aktuel?.noegle} onVaelg={vaelgIDiagram} />
+            {/* "Du er her" vises først, når træneren er kommet videre end start —
+                ellers ville første trin altid se valgt ud. */}
+            <Diagram noder={noder} aktiv={historik.length > 1 ? aktuel?.noegle : null} onVaelg={vaelgIDiagram} />
           </div>
         )}
       </div>
