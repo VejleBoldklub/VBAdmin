@@ -89,14 +89,21 @@ export default function UgeTabel({
         {/* Klokkesøjlen. Klæber til venstre, så tiderne kan læses, mens der
             scrolles vandret på en telefon. */}
         <div className="sticky left-0 z-10 border-r border-slate-200 bg-white">
-          {timer.map((m) => (
+          {timer.map((m, i) => (
             <div
               key={m}
               style={{ height: SLOT_H }}
               className={`relative ${m % 60 === 0 ? "border-t border-slate-200" : ""}`}
             >
+              {/* Mærkerne er centreret på timestregen. Det første står i
+                  stedet lige under stregen: centreret ville dets øverste halvdel
+                  ligge under dags-overskriften og blive klippet væk. */}
               {m % 60 === 0 && (
-                <span className="absolute -top-[7px] right-1 bg-white px-0.5 text-[10px] font-medium tabular-nums text-slate-500">
+                <span
+                  className={`absolute ${
+                    i === 0 ? "top-0" : "-top-[7px]"
+                  } right-1 bg-white px-0.5 text-[10px] font-medium tabular-nums text-slate-500`}
+                >
                   {minutterTilKlokke(m)}
                 </span>
               )}
