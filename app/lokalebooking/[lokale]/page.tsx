@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   dagensSlots,
-  GITTER_FRA,
-  GITTER_TIL,
+  gitterFor,
   tilDagBookinger,
 } from "@/features/lokalebooking/gitter";
 import { findLokale, lokaler } from "@/features/lokalebooking/lokaler";
@@ -91,14 +90,19 @@ export default async function LokalebookingPage({
   const mandag = mandagForUge(uge)!;
   const datoer = ugensDatoer(mandag);
 
+  const gitter = gitterFor(lokale.slug);
   const optagethed = await hentOptagethed(
     lokale.slug,
-    danskTidTilInstant(datoer[0], GITTER_FRA),
-    danskTidTilInstant(datoer[6], GITTER_TIL)
+    danskTidTilInstant(datoer[0], gitter.fra),
+    danskTidTilInstant(datoer[6], gitter.til)
   );
 
-  const dagBookinger = optagethed.ok ? tilDagBookinger(optagethed.bookinger, nu) : [];
-  const slots = datoer.map((dato) => dagensSlots(dato, isoDagFor(dato), dagBookinger, nu));
+  const dagBookinger = optagethed.ok
+    ? tilDagBookinger(lokale.slug, optagethed.bookinger, nu)
+    : [];
+  const slots = datoer.map((dato) =>
+    dagensSlots(lokale.slug, dato, isoDagFor(dato), dagBookinger, nu)
+  );
 
   const seksMaanederFrem = new Date(nu.getTime());
   seksMaanederFrem.setUTCMonth(seksMaanederFrem.getUTCMonth() + MAKS_MAANEDER_FREM);
@@ -213,6 +217,7 @@ export default async function LokalebookingPage({
 
         <div className="mt-4">
           <BookingPanel
+            lokale={lokale.slug}
             lokaleNavn={lokale.navn}
             kraeverGodkendelse={lokale.kraeverGodkendelse}
             datoer={datoer}

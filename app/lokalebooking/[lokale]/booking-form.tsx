@@ -9,6 +9,8 @@ import { minutterTilKlokke } from "@/features/lokalebooking/regler";
 
 type BookingFormProps = {
   lokaleNavn: string;
+  // Fx "kl. 08.00–22.00 alle ugens dage". Se aabningstidTekst i regler.ts.
+  aabningstid: string;
   kraeverGodkendelse: boolean;
   indtastning: Indtastning;
   saetFelt: (felt: keyof Indtastning, vaerdi: string) => void;
@@ -34,6 +36,7 @@ const VALGFRI = "ml-1.5 text-xs font-normal text-slate-500";
 
 export default function BookingForm({
   lokaleNavn,
+  aabningstid,
   kraeverGodkendelse,
   indtastning,
   saetFelt,
@@ -186,7 +189,7 @@ export default function BookingForm({
       </div>
 
       <p className="mt-2 text-xs leading-5 text-slate-500">
-        Åbent kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i weekenden. Alle tider er danske.
+        Kan bookes {aabningstid}. Alle tider er danske.
       </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">

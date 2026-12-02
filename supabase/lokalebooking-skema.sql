@@ -291,12 +291,21 @@ create policy "offentlig oprettelse af bookinger"
     and start_tid >= now()
     and start_tid <= now() + interval '6 months'
 
-    -- Starten skal ligge inden for åbningstiden på sin egen ugedag, i dansk tid.
-    -- isodow: 1 = mandag ... 7 = søndag.
-    and case
-          when extract(isodow from start_tid at time zone 'Europe/Copenhagen') <= 5
-            then (start_tid at time zone 'Europe/Copenhagen')::time >= time '14:00'
-          else (start_tid at time zone 'Europe/Copenhagen')::time >= time '09:00'
+    -- Starten skal ligge inden for lokalets åbningstid på sin egen ugedag, i
+    -- dansk tid. isodow: 1 = mandag ... 7 = søndag.
+    --
+    -- Mødelokalet: 08.00 alle dage. Cafeteriet: 14.00 på hverdage, 09.00 i
+    -- weekenden. Et ukendt lokale giver null og dermed afvisning. Indført med
+    -- lokalebooking-aabningstider.sql; skal stemme med AABNINGSTIDER i
+    -- features/lokalebooking/regler.ts.
+    and (start_tid at time zone 'Europe/Copenhagen')::time >= case
+          when lokale = 'moedelokale'
+            then time '08:00'
+          when lokale = 'cafeteria'
+           and extract(isodow from start_tid at time zone 'Europe/Copenhagen') <= 5
+            then time '14:00'
+          when lokale = 'cafeteria'
+            then time '09:00'
         end
 
     -- Slutningen må ikke ligge efter kl. 22 på STARTDAGEN.

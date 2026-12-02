@@ -121,7 +121,7 @@ Handlingerne kontrollerer selv, at kaldet kommer fra en indlogget administrator.
 
 Ugen står i URL'en som `?uge=2026-W32`, så et link til en bestemt uge kan deles. Er ugen ugyldig, vises den aktuelle uge frem for en fejlside.
 
-Bookingregler: kvarterers præcision, åbent kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i weekenden, mindst 15 minutter og højst 8 timer, højst 6 måneder frem, og en booking må ikke strække sig over midnat. Alle tider er danske, uanset hvor brugeren eller serveren står.
+Bookingregler: kvarterers præcision, åbningstider pr. lokale (mødelokalet kl. 08.00–22.00 alle ugens dage; cafeteriet kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i weekenden), mindst 15 minutter og højst 8 timer, højst 6 måneder frem, og en booking må ikke strække sig over midnat. Alle tider er danske, uanset hvor brugeren eller serveren står.
 
 **Reglerne håndhæves i databasen, ikke i brugerfladen.** Den offentlige rute bruger anon-nøglen, og enhver kan kalde Supabase' API direkte med den. At siden ligger bag klubbens Trænerlogin i en iframe er en bekvemmelighed for brugerne, ikke en sikkerhedsgrænse. Derfor ligger spærrerne i `supabase/lokalebooking-skema.sql`:
 

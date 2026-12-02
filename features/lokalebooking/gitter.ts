@@ -6,15 +6,18 @@
 // gennemskue: sammenligner man tidsstempler for hvert kvarter i ugen, skal
 // tidszonen med i hver enkelt sammenligning.
 
-import { AABNER_WEEKEND, LUKKER, SNAP, aabnerKl, danskTid } from "./regler";
+import type { LokaleSlug } from "./lokaler";
+import { AABNINGSTIDER, SNAP, aabnerKl, danskTid } from "./regler";
 import type { Optagethed } from "./types";
 
-// Gitteret vises fra weekendens åbningstid til lukketid, altså 09.00–22.00, for
-// alle syv dage. Hverdagenes formiddag står som lukket frem for at mangle, så
+// Gitteret vises pr. lokale fra ugens tidligste åbningstid til lukketid, for
+// alle syv dage: mødelokalet 08.00–22.00, cafeteriet 09.00–22.00. Dage, der
+// åbner senere (cafeteriets hverdage), står som lukket frem for at mangle, så
 // søjlerne kan stå side om side og et tidspunkt ligger i samme højde hele ugen.
-export const GITTER_FRA = AABNER_WEEKEND;
-export const GITTER_TIL = LUKKER;
-export const ANTAL_SLOTS = (GITTER_TIL - GITTER_FRA) / SNAP;
+export function gitterFor(lokale: LokaleSlug): { fra: number; til: number } {
+  const t = AABNINGSTIDER[lokale];
+  return { fra: Math.min(t.hverdag, t.weekend), til: t.lukker };
+}
 
 export type SlotStatus =
   | "lukket" // uden for dagens åbningstid
@@ -29,6 +32,9 @@ export type SlotStatus =
 // kalenderen skal vise bookingens oplysninger — se types.ts om hvorfor de er
 // offentlige.
 export type Slot = {
+  // Kvarterets start, minutter siden midnat i dansk tid. Med i hvert kvarter, så
+  // klientkoden kan tegne og regne uden selv at kende lokalets gitter.
+  fra: number;
   status: SlotStatus;
   booking: DagBooking | null;
 };
@@ -63,7 +69,12 @@ export type DagBooking = {
 // senest kl. 22 på startdagen. Skulle en booking oprettet med service_role alligevel
 // gøre det, klippes den ved gitterets slutning frem for at give et negativt
 // interval, der ville tegne sig som ingenting.
-export function tilDagBookinger(bookinger: Optagethed[], nu: Date): DagBooking[] {
+export function tilDagBookinger(
+  lokale: LokaleSlug,
+  bookinger: Optagethed[],
+  nu: Date
+): DagBooking[] {
+  const gitterTil = gitterFor(lokale).til;
   return bookinger.map((b) => {
     const start = danskTid(new Date(b.start_tid));
     const slut = danskTid(new Date(b.slut_tid));
@@ -72,7 +83,7 @@ export function tilDagBookinger(bookinger: Optagethed[], nu: Date): DagBooking[]
       id: b.id,
       dato: start.dato,
       fra: start.minutter,
-      til: slut.dato === start.dato ? slut.minutter : GITTER_TIL,
+      til: slut.dato === start.dato ? slut.minutter : gitterTil,
       status: b.status,
       formaal: b.formaal,
       hold: b.hold,
@@ -84,23 +95,24 @@ export function tilDagBookinger(bookinger: Optagethed[], nu: Date): DagBooking[]
 }
 
 export function dagensSlots(
+  lokale: LokaleSlug,
   dato: string,
   isoDag: number,
   bookinger: DagBooking[],
   nu: Date
 ): Slot[] {
-  const aabner = aabnerKl(isoDag);
+  const gitter = gitterFor(lokale);
+  const aabner = aabnerKl(lokale, isoDag);
   const idag = danskTid(nu);
   const paaDagen = bookinger.filter((b) => b.dato === dato);
 
   const slots: Slot[] = [];
 
-  for (let i = 0; i < ANTAL_SLOTS; i++) {
-    const fra = GITTER_FRA + i * SNAP;
+  for (let fra = gitter.fra; fra < gitter.til; fra += SNAP) {
     const til = fra + SNAP;
 
     if (fra < aabner) {
-      slots.push({ status: "lukket", booking: null });
+      slots.push({ fra, status: "lukket", booking: null });
       continue;
     }
 
@@ -109,11 +121,11 @@ export function dagensSlots(
     const bookinger_her = paaDagen.filter((b) => b.fra < til && b.til > fra);
     const bekraeftet = bookinger_her.find((b) => b.status === "bekraeftet");
     if (bekraeftet) {
-      slots.push({ status: "optaget", booking: bekraeftet });
+      slots.push({ fra, status: "optaget", booking: bekraeftet });
       continue;
     }
     if (bookinger_her.length > 0) {
-      slots.push({ status: "afventer", booking: bookinger_her[0] });
+      slots.push({ fra, status: "afventer", booking: bookinger_her[0] });
       continue;
     }
 
@@ -121,7 +133,7 @@ export function dagensSlots(
     // bookes — databasen afviser det alligevel, fordi start_tid skal være i
     // fremtiden.
     const passeret = dato < idag.dato || (dato === idag.dato && fra <= idag.minutter);
-    slots.push({ status: passeret ? "fortid" : "ledig", booking: null });
+    slots.push({ fra, status: passeret ? "fortid" : "ledig", booking: null });
   }
 
   return slots;
@@ -136,7 +148,7 @@ export function tilSegmenter(slots: Slot[]): Segment[] {
   const ud: Segment[] = [];
 
   for (let i = 0; i < slots.length; i++) {
-    const { status, booking } = slots[i];
+    const { fra, status, booking } = slots[i];
     const forrige = ud.at(-1);
 
     if (forrige && forrige.status === status && forrige.booking === booking) {
@@ -145,7 +157,6 @@ export function tilSegmenter(slots: Slot[]): Segment[] {
       continue;
     }
 
-    const fra = GITTER_FRA + i * SNAP;
     ud.push({ status, fra, til: fra + SNAP, antal: 1, booking });
   }
 
@@ -157,8 +168,10 @@ export function tilSegmenter(slots: Slot[]): Segment[] {
 // En time, hvis der er en time fri. Ellers frem til næste optagede kvarter, så
 // forslaget aldrig er et tidsrum, databasen vil afvise.
 export function foreslaaSlut(slots: Slot[], start: number): number {
-  const foersteIndeks = (start - GITTER_FRA) / SNAP;
-  const oensket = Math.min(start + 60, GITTER_TIL);
+  const foersteIndeks = slots.findIndex((s) => s.fra === start);
+  const gitterTil = slots.length > 0 ? slots[slots.length - 1].fra + SNAP : start + SNAP;
+  const oensket = Math.min(start + 60, gitterTil);
+  if (foersteIndeks === -1) return oensket;
 
   let slut = start + SNAP;
   for (let i = foersteIndeks + 1; i < slots.length && slut < oensket; i++) {

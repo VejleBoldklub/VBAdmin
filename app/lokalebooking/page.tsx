@@ -20,8 +20,8 @@ export default function LokalebookingForside() {
           Lokalebooking
         </h1>
         <p className="mt-1.5 text-sm leading-6 text-slate-600">
-          Vælg det lokale, du vil booke. Åbent kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i
-          weekenden.
+          Vælg det lokale, du vil booke. Mødelokalet kan bookes kl. 08.00–22.00 alle ugens dage,
+          cafeteriet kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i weekenden.
         </p>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">

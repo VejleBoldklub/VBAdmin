@@ -8,7 +8,13 @@ import {
   type Indtastning,
   type OpretResultat,
 } from "@/features/lokalebooking/formular";
-import { kvartererPaaDag, LUKKER, slutKvarterer } from "@/features/lokalebooking/regler";
+import type { LokaleSlug } from "@/features/lokalebooking/lokaler";
+import {
+  aabningstidTekst,
+  kvartererPaaDag,
+  lukkerKl,
+  slutKvarterer,
+} from "@/features/lokalebooking/regler";
 import { isoDagFor } from "@/features/lokalebooking/uge";
 import AflysDialog from "./aflys-dialog";
 import BookingForm from "./booking-form";
@@ -32,6 +38,8 @@ import UgeTabel from "./uge-tabel";
 // kan udfylde, og en, der er klippet over.
 
 type BookingPanelProps = {
+  // Afgør åbningstiderne i tidsvalget.
+  lokale: LokaleSlug;
   lokaleNavn: string;
   kraeverGodkendelse: boolean;
   datoer: string[];
@@ -51,6 +59,7 @@ type BookingPanelProps = {
 };
 
 export default function BookingPanel({
+  lokale,
   lokaleNavn,
   kraeverGodkendelse,
   datoer,
@@ -103,7 +112,7 @@ export default function BookingPanel({
   // valgmulighed, der altid fejler, er værre end ingen.
   function mulighederFor(dato: string): number[] {
     if (dato === "") return [];
-    const alle = kvartererPaaDag(isoDagFor(dato));
+    const alle = kvartererPaaDag(lokale, isoDagFor(dato));
     return dato === iDag ? alle.filter((m) => m > nuMinutter) : alle;
   }
 
@@ -112,14 +121,14 @@ export default function BookingPanel({
   // optagetheden ikke, og forslaget bliver en time.
   function foreslaaSlutFor(dato: string, start: number): number {
     const dagIndeks = datoer.indexOf(dato);
-    if (dagIndeks === -1) return Math.min(start + 60, LUKKER);
+    if (dagIndeks === -1) return Math.min(start + 60, lukkerKl(lokale));
     return foreslaaSlut(slots[dagIndeks], start);
   }
 
   const saetFelt = (felt: keyof Indtastning, vaerdi: string) => opdater({ [felt]: vaerdi });
 
-  // En ny dato kan gøre det valgte starttidspunkt ulovligt: kl. 09.00 findes i
-  // weekenden, men ikke på en hverdag. Starten flyttes derfor til dagens første
+  // En ny dato kan gøre det valgte starttidspunkt ulovligt: i cafeteriet findes
+  // kl. 09.00 i weekenden, men ikke på en hverdag. Starten flyttes derfor til dagens første
   // mulige kvarter frem for at stå med en værdi, serveren vil afvise.
   const saetDato = (dato: string) => {
     if (dato === "" || indtastning.start === "") {
@@ -272,6 +281,7 @@ export default function BookingPanel({
       >
         <BookingForm
           lokaleNavn={lokaleNavn}
+          aabningstid={aabningstidTekst(lokale)}
           kraeverGodkendelse={kraeverGodkendelse}
           indtastning={indtastning}
           saetFelt={saetFelt}
@@ -279,7 +289,7 @@ export default function BookingPanel({
           saetStart={saetStart}
           startMuligheder={mulighederFor(indtastning.dato)}
           slutMuligheder={
-            indtastning.start === "" ? [] : slutKvarterer(Number(indtastning.start))
+            indtastning.start === "" ? [] : slutKvarterer(lokale, Number(indtastning.start))
           }
           minDato={iDag}
           maksDato={maksDato}

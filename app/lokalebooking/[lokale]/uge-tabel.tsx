@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  ANTAL_SLOTS,
-  GITTER_FRA,
   tilSegmenter,
   type DagBooking,
   type Slot,
@@ -16,7 +14,7 @@ import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
 // Kvartererne kommer færdigudregnet fra serveren, se gitter.ts. Denne fil tegner
 // dem og holder styr på, hvad brugeren har valgt — ingen tidsregning.
 
-const SLOT_H = 12; // px pr. kvarter. 52 kvarterer bliver 624 px.
+const SLOT_H = 12; // px pr. kvarter. 56 kvarterer (08.00–22.00) bliver 672 px.
 
 type UgeTabelProps = {
   datoer: string[];
@@ -58,7 +56,9 @@ export default function UgeTabel({
   vaelg,
   aabnBooking,
 }: UgeTabelProps) {
-  const timer = Array.from({ length: ANTAL_SLOTS }, (_, i) => GITTER_FRA + i * SNAP);
+  // Klokkesøjlen følger lokalets gitter. Alle dage har samme kvarterer, så den
+  // første dags er nok.
+  const timer = (slots[0] ?? []).map((s) => s.fra);
 
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
