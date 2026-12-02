@@ -20,8 +20,15 @@ export default async function SoegSide({ searchParams }: Props) {
 
   if (embed) {
     // Ingen ramme, ingen luft: iframen er netop så høj som feltet.
+    //
+    // Iframen står på en rød baggrund på klubbens Træner login-side, så html og
+    // body skal være gennemsigtige — kun det hvide felt må ses. Reglen
+    // html.vb-embed i vejledninger.css gælder ikke her: den fil indlæses ikke af
+    // denne side, og klassen sættes først i browseren. Derfor en style-blok, der
+    // kommer med i serverens HTML og virker fra første billede.
     return (
       <main className="vb-guide bg-transparent">
+        <style>{"html,body{background:transparent!important}"}</style>
         <EmbedHoejde>
           <Soegefelt fraTraener top />
         </EmbedHoejde>
