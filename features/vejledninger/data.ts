@@ -20,7 +20,7 @@ import {
 export const BUCKET = "vejledninger";
 
 const GUIDE_KOLONNER =
-  "id, slug, titel, kategori, ikon, beskrivelse, estimeret_minutter, sortering, publiceret, opdateret_at";
+  "id, slug, titel, kategori, ikon, beskrivelse, estimeret_minutter, sortering, publiceret, oprettet_at, opdateret_at";
 
 const NODE_KOLONNER =
   "noegle, type, farve, ikon, overskrift, broedtekst, billede_sti, naeste, ja, nej, sortering, handlinger, felter";
@@ -43,6 +43,7 @@ function tilMeta(r: unknown): GuideMeta | null {
     !(r.estimeret_minutter === null || typeof r.estimeret_minutter === "number") ||
     typeof r.sortering !== "number" ||
     typeof r.publiceret !== "boolean" ||
+    typeof r.oprettet_at !== "string" ||
     typeof r.opdateret_at !== "string"
   ) {
     return null;
@@ -58,6 +59,7 @@ function tilMeta(r: unknown): GuideMeta | null {
     estimeretMinutter: r.estimeret_minutter,
     sortering: r.sortering,
     publiceret: r.publiceret,
+    oprettetAt: r.oprettet_at,
     opdateretAt: r.opdateret_at,
   };
 }
@@ -231,4 +233,43 @@ export async function hentGuideTilAdmin(
 // et nyt billede sammen i browseren, hvor Supabase-adressen ikke findes.
 export function billedBase(client: SupabaseClient): string {
   return client.storage.from(BUCKET).getPublicUrl("").data.publicUrl.replace(/\/?$/, "/");
+}
+
+// Alle publicerede vejledninger med deres trin, til søgningen. To
+// forespørgsler i alt, ikke én pr. vejledning. Rækkesikkerheden sørger for, at
+// anon kun får trin fra publicerede vejledninger.
+export async function hentPubliceredeGuidesMedTrin(client: SupabaseClient): Promise<Guide[]> {
+  const metaer = await hentPubliceredeGuides(client);
+  if (metaer.length === 0) return [];
+
+  const { data, error } = await client
+    .from("guide_nodes")
+    .select(`guide_id, ${NODE_KOLONNER}`)
+    .in(
+      "guide_id",
+      metaer.map((m) => m.id)
+    )
+    .order("sortering", { ascending: true });
+
+  if (error) {
+    console.error("Kunne ikke hente trin til søgningen:", error);
+    return metaer.map((m) => ({ ...m, noder: [] }));
+  }
+
+  const efterGuide = new Map<string, GuideNode[]>();
+  for (const r of Array.isArray(data) ? data : []) {
+    const node = tilNode(client, r);
+    if (!node || !erObjekt(r) || typeof r.guide_id !== "string") continue;
+    efterGuide.set(r.guide_id, [...(efterGuide.get(r.guide_id) ?? []), node]);
+  }
+
+  return metaer.map((m) => ({ ...m, noder: efterGuide.get(m.id) ?? [] }));
+}
+
+// "Nyt" på oversigten: oprettet eller ændret inden for de sidste 14 dage.
+export const NYT_DAGE = 14;
+
+export function erNy(g: Pick<GuideMeta, "oprettetAt" | "opdateretAt">, nu: number = Date.now()): boolean {
+  const seneste = Math.max(Date.parse(g.oprettetAt), Date.parse(g.opdateretAt));
+  return Number.isFinite(seneste) && nu - seneste < NYT_DAGE * 24 * 60 * 60 * 1000;
 }
