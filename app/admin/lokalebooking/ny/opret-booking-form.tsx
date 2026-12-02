@@ -8,9 +8,11 @@ import {
   type AdminIndtastning,
   type AdminOpretResultat,
 } from "@/features/lokalebooking/admin-formular";
+import { findLokale, type LokaleSlug } from "@/features/lokalebooking/lokaler";
 import {
+  aabningstidTekst,
   kvartererPaaDag,
-  LUKKER,
+  lukkerKl,
   minutterTilKlokke,
   slutKvarterer,
 } from "@/features/lokalebooking/regler";
@@ -102,44 +104,57 @@ export default function OpretBookingForm({
 
   const saetFelt = (felt: keyof AdminIndtastning, vaerdi: string) => opdater({ [felt]: vaerdi });
 
-  function startMulighederFor(dato: string): number[] {
-    if (dato === "") return [];
-    const alle = kvartererPaaDag(isoDagFor(dato));
+  // Åbningstiderne afhænger af lokalet. Er der ikke valgt et, er der ingen
+  // tider at vælge imellem.
+  const lokaleFor = (slug: string): LokaleSlug | null => findLokale(slug)?.slug ?? null;
+  const valgtLokale = lokaleFor(indtastning.lokale);
+
+  function startMulighederFor(lokale: LokaleSlug | null, dato: string): number[] {
+    if (lokale === null || dato === "") return [];
+    const alle = kvartererPaaDag(lokale, isoDagFor(dato));
     return dato === iDag ? alle.filter((m) => m > nuMinutter) : alle;
   }
 
-  // En ny dato kan gøre det valgte starttidspunkt ulovligt: kl. 09.00 findes i
-  // weekenden, men ikke på en hverdag. Starten flyttes til dagens første mulige
-  // kvarter frem for at stå med en værdi, serveren vil afvise.
-  const saetDato = (dato: string) => {
-    const muligheder = startMulighederFor(dato);
+  // Et nyt lokale eller en ny dato kan gøre det valgte starttidspunkt ulovligt:
+  // kl. 08.00 findes i mødelokalet, men ikke i cafeteriet, og i cafeteriet findes
+  // kl. 09.00 i weekenden, men ikke på en hverdag. Starten flyttes til dagens
+  // første mulige kvarter frem for at stå med en værdi, serveren vil afvise.
+  const tilpasTid = (aendring: Partial<AdminIndtastning>) => {
+    const lokale = lokaleFor(aendring.lokale ?? indtastning.lokale);
+    const dato = aendring.dato ?? indtastning.dato;
+    const muligheder = startMulighederFor(lokale, dato);
 
-    if (dato === "" || muligheder.length === 0) {
-      opdater({ dato, start: "", slut: "" });
+    if (lokale === null || muligheder.length === 0) {
+      opdater({ ...aendring, start: "", slut: "" });
       return;
     }
 
     const oensket = Number(indtastning.start);
     const start = muligheder.includes(oensket) ? oensket : muligheder[0];
+    const slutMuligheder = slutKvarterer(lokale, start);
+    const slut = slutMuligheder.includes(Number(indtastning.slut))
+      ? Number(indtastning.slut)
+      : Math.min(start + 60, lukkerKl(lokale));
 
-    opdater({
-      dato,
-      start: String(start),
-      slut: String(Math.min(start + 60, LUKKER)),
-    });
+    opdater({ ...aendring, start: String(start), slut: String(slut) });
   };
 
+  const saetDato = (dato: string) => tilpasTid({ dato });
+  const saetLokale = (lokale: string) => tilpasTid({ lokale });
+
   const saetStart = (start: string) => {
-    if (start === "") {
+    if (start === "" || valgtLokale === null) {
       opdater({ start: "", slut: "" });
       return;
     }
-    opdater({ start, slut: String(Math.min(Number(start) + 60, LUKKER)) });
+    opdater({ start, slut: String(Math.min(Number(start) + 60, lukkerKl(valgtLokale))) });
   };
 
-  const startMuligheder = startMulighederFor(indtastning.dato);
+  const startMuligheder = startMulighederFor(valgtLokale, indtastning.dato);
   const slutMuligheder =
-    indtastning.start === "" ? [] : slutKvarterer(Number(indtastning.start));
+    indtastning.start === "" || valgtLokale === null
+      ? []
+      : slutKvarterer(valgtLokale, Number(indtastning.start));
 
   // Forhåndsvisningen. Regnes kun, når der faktisk er et mønster og en gyldig
   // startdato — ellers er der ingenting at vise, og en fejlbesked her ville komme,
@@ -245,7 +260,7 @@ export default function OpretBookingForm({
             name="lokale"
             required
             value={indtastning.lokale}
-            onChange={(e) => saetFelt("lokale", e.target.value)}
+            onChange={(e) => saetLokale(e.target.value)}
             className={`mt-1.5 ${FELT}`}
           >
             <option value="">Vælg lokale</option>
@@ -282,7 +297,7 @@ export default function OpretBookingForm({
             id="start"
             name="start"
             required
-            disabled={indtastning.dato === ""}
+            disabled={indtastning.dato === "" || valgtLokale === null}
             value={indtastning.start}
             onChange={(e) => saetStart(e.target.value)}
             className={`mt-1.5 ${FELT}`}
@@ -320,8 +335,10 @@ export default function OpretBookingForm({
       </div>
 
       <p className="mt-2 text-xs leading-5 text-slate-500">
-        Åbent kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i weekenden. Alle tider er danske. Der
-        kan bookes højst 6 måneder frem — også for en serie.
+        {valgtLokale === null
+          ? "Mødelokalet kan bookes kl. 08.00–22.00 alle ugens dage, cafeteriet kl. 14.00–22.00 på hverdage og kl. 09.00–22.00 i weekenden."
+          : `Kan bookes ${aabningstidTekst(valgtLokale)}.`}{" "}
+        Alle tider er danske. Der kan bookes højst 6 måneder frem — også for en serie.
       </p>
 
       {/* Gentagelsen. Er der intet mønster, er resten af sektionen uden betydning

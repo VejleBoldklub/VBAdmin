@@ -7,13 +7,28 @@
 // Denne fil findes for at kunne vise brugeren en forståelig fejl FØR
 // forespørgslen sendes, og for at kunne tegne kalenderen. Den er altså en
 // bekvemmelighed, ikke en sikkerhedsgrænse, og de to skal holdes i takt: enhver
-// ændring her skal spejles i SQL-filen og omvendt.
+// ændring her skal spejles i SQL-filen og omvendt. Åbningstiderne pr. lokale
+// håndhæves af policyen i supabase/lokalebooking-aabningstider.sql.
+
+import type { LokaleSlug } from "./lokaler";
 
 export const TIDSZONE = "Europe/Copenhagen";
 
-export const AABNER_HVERDAG = 14 * 60; // 14.00
-export const AABNER_WEEKEND = 9 * 60; //  09.00
-export const LUKKER = 22 * 60; //        22.00
+// Åbningstider pr. lokale, som minutter siden midnat i dansk tid.
+//
+// Lokalerne har hver deres: mødelokalet kan bookes 08.00–22.00 alle ugens dage,
+// cafeteriet 14.00–22.00 på hverdage og 09.00–22.00 i weekenden. Tallene her
+// skal stemme med case-udtrykket i policyen "offentlig oprettelse af bookinger".
+export type Aabningstid = {
+  hverdag: number; // åbner mandag-fredag
+  weekend: number; // åbner lørdag-søndag
+  lukker: number; //  alle dage
+};
+
+export const AABNINGSTIDER: Record<LokaleSlug, Aabningstid> = {
+  moedelokale: { hverdag: 8 * 60, weekend: 8 * 60, lukker: 22 * 60 },
+  cafeteria: { hverdag: 14 * 60, weekend: 9 * 60, lukker: 22 * 60 },
+};
 
 export const SNAP = 15;
 export const MIN_VARIGHED = 15;
@@ -68,8 +83,25 @@ export function danskTid(tidspunkt: Date): DanskTid {
   };
 }
 
-export function aabnerKl(isoDag: number): number {
-  return isoDag <= 5 ? AABNER_HVERDAG : AABNER_WEEKEND;
+export function aabnerKl(lokale: LokaleSlug, isoDag: number): number {
+  const t = AABNINGSTIDER[lokale];
+  return isoDag <= 5 ? t.hverdag : t.weekend;
+}
+
+export function lukkerKl(lokale: LokaleSlug): number {
+  return AABNINGSTIDER[lokale].lukker;
+}
+
+// "kl. 08.00–22.00 alle ugens dage" eller "kl. 14.00–22.00 på hverdage og kl.
+// 09.00–22.00 i weekenden". Bruges i formularerne og i fejlbeskeden, så
+// åbningstiden kun er skrevet ét sted.
+export function aabningstidTekst(lokale: LokaleSlug): string {
+  const t = AABNINGSTIDER[lokale];
+  const luk = minutterTilKlokke(t.lukker);
+  if (t.hverdag === t.weekend) {
+    return `kl. ${minutterTilKlokke(t.hverdag)}–${luk} alle ugens dage`;
+  }
+  return `kl. ${minutterTilKlokke(t.hverdag)}–${luk} på hverdage og kl. ${minutterTilKlokke(t.weekend)}–${luk} i weekenden`;
 }
 
 export function erWeekend(isoDag: number): boolean {
@@ -86,23 +118,40 @@ export type Regelbrud =
   | "foer-aabningstid"
   | "efter-lukketid";
 
-export const REGELBRUD_TEKST: Record<Regelbrud, string> = {
-  "slut-foer-start": "Sluttidspunktet skal ligge efter starttidspunktet.",
-  "ikke-kvarter": "Bookinger skal starte og slutte på et kvarter.",
-  "for-kort": "En booking skal vare mindst 15 minutter.",
-  "for-lang": "En booking kan højst vare 8 timer.",
-  "i-fortiden": "Tidspunktet er passeret.",
-  "for-langt-frem": "Der kan bookes højst 6 måneder frem.",
-  "foer-aabningstid": "Lokalet åbner kl. 14.00 på hverdage og kl. 09.00 i weekenden.",
-  "efter-lukketid": "Bookingen skal være slut senest kl. 22.00 samme dag.",
-};
+// Teksterne om åbningstid afhænger af lokalet, derfor en funktion frem for et
+// fast opslag.
+export function regelbrudTekst(brud: Regelbrud, lokale: LokaleSlug): string {
+  switch (brud) {
+    case "slut-foer-start":
+      return "Sluttidspunktet skal ligge efter starttidspunktet.";
+    case "ikke-kvarter":
+      return "Bookinger skal starte og slutte på et kvarter.";
+    case "for-kort":
+      return "En booking skal vare mindst 15 minutter.";
+    case "for-lang":
+      return "En booking kan højst vare 8 timer.";
+    case "i-fortiden":
+      return "Tidspunktet er passeret.";
+    case "for-langt-frem":
+      return "Der kan bookes højst 6 måneder frem.";
+    case "foer-aabningstid":
+      return `Lokalet kan bookes ${aabningstidTekst(lokale)}.`;
+    case "efter-lukketid":
+      return `Bookingen skal være slut senest kl. ${minutterTilKlokke(lukkerKl(lokale))} samme dag.`;
+  }
+}
 
 // Tjekker et tidsrum mod alle regler og returnerer hvert brud, så brugeren kan
 // få dem alle at vide på én gang frem for ét ad gangen.
 //
 // `nu` er en parameter frem for et kald til new Date() indeni, så funktionen er
 // deterministisk og kan efterprøves.
-export function tjekTidsrum(start: Date, slut: Date, nu: Date): Regelbrud[] {
+export function tjekTidsrum(
+  lokale: LokaleSlug,
+  start: Date,
+  slut: Date,
+  nu: Date
+): Regelbrud[] {
   const brud: Regelbrud[] = [];
 
   const varighed = (slut.getTime() - start.getTime()) / 60000;
@@ -125,21 +174,21 @@ export function tjekTidsrum(start: Date, slut: Date, nu: Date): Regelbrud[] {
   if (start.getTime() > graense.getTime()) brud.push("for-langt-frem");
 
   const s = danskTid(start);
-  if (s.minutter < aabnerKl(s.isoDag)) brud.push("foer-aabningstid");
+  if (s.minutter < aabnerKl(lokale, s.isoDag)) brud.push("foer-aabningstid");
 
   // Slutningen bedømmes ud fra startdagen, ikke ud fra sluttidspunktets egen
   // klokketid. En booking 23.00-00.00 har sluttid 00:00, som ville se ud som om
   // den lå før kl. 22 — samme fælde som i SQL-policyen.
-  if (s.minutter + varighed > LUKKER) brud.push("efter-lukketid");
+  if (s.minutter + varighed > lukkerKl(lokale)) brud.push("efter-lukketid");
 
   return brud;
 }
 
 // Kvarterer der kan vælges på en given dag, som minutter siden midnat.
 // Sidste startmulighed er et kvarter før lukketid.
-export function kvartererPaaDag(isoDag: number): number[] {
+export function kvartererPaaDag(lokale: LokaleSlug, isoDag: number): number[] {
   const ud: number[] = [];
-  for (let m = aabnerKl(isoDag); m <= LUKKER - SNAP; m += SNAP) ud.push(m);
+  for (let m = aabnerKl(lokale, isoDag); m <= lukkerKl(lokale) - SNAP; m += SNAP) ud.push(m);
   return ud;
 }
 
@@ -149,9 +198,9 @@ export function kvartererPaaDag(isoDag: number): number[] {
 //
 // Ligger her frem for i den ene formular, fordi begge oprettelsesflader — den
 // offentlige og adminfladens egen — skal tilbyde nøjagtig de samme sluttider.
-export function slutKvarterer(start: number): number[] {
+export function slutKvarterer(lokale: LokaleSlug, start: number): number[] {
   const ud: number[] = [];
-  for (let m = start + SNAP; m <= Math.min(LUKKER, start + MAKS_VARIGHED); m += SNAP) {
+  for (let m = start + SNAP; m <= Math.min(lukkerKl(lokale), start + MAKS_VARIGHED); m += SNAP) {
     ud.push(m);
   }
   return ud;

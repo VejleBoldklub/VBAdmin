@@ -22,7 +22,7 @@ import {
 import {
   danskTidTilInstant,
   minutterFraTekst,
-  REGELBRUD_TEKST,
+  regelbrudTekst,
   tidsrumDelt,
   tidsrumTekst,
   tjekTidsrum,
@@ -90,11 +90,11 @@ type Planlagt = PlanlagtDato & { start: Date; slut: Date };
 // Regelbrud samles pr. type frem for pr. dato. En serie på tyve tirsdage, der
 // alle ligger før åbningstid, er ét problem med én rettelse — tyve enslydende
 // linjer ville skjule det frem for at forklare det.
-function regelfejl(planlagte: Planlagt[], nu: Date): string[] {
+function regelfejl(lokale: Lokale, planlagte: Planlagt[], nu: Date): string[] {
   const ramte = new Map<Regelbrud, string[]>();
 
   for (const p of planlagte) {
-    for (const brud of tjekTidsrum(p.start, p.slut, nu)) {
+    for (const brud of tjekTidsrum(lokale.slug, p.start, p.slut, nu)) {
       const dage = ramte.get(brud) ?? [];
       dage.push(p.dag);
       ramte.set(brud, dage);
@@ -103,8 +103,8 @@ function regelfejl(planlagte: Planlagt[], nu: Date): string[] {
 
   return [...ramte].map(([brud, dage]) =>
     dage.length === 1
-      ? `${REGELBRUD_TEKST[brud]} — ${dage[0]}`
-      : `${REGELBRUD_TEKST[brud]} Det gælder ${dage.length} af datoerne, første gang ${dage[0]}.`
+      ? `${regelbrudTekst(brud, lokale.slug)} — ${dage[0]}`
+      : `${regelbrudTekst(brud, lokale.slug)} Det gælder ${dage.length} af datoerne, første gang ${dage[0]}.`
   );
 }
 
@@ -220,7 +220,7 @@ export async function opretAdminBooking(
     return { dato, dag, klokke, start, slut };
   });
 
-  const brud = regelfejl(planlagte, nu);
+  const brud = regelfejl(lokale, planlagte, nu);
   if (brud.length > 0) return fejl(brud);
 
   const eksisterende = await hentEksisterende(

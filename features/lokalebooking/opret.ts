@@ -10,7 +10,7 @@ import { findLokale, startStatus } from "./lokaler";
 import {
   danskTidTilInstant,
   minutterFraTekst,
-  REGELBRUD_TEKST,
+  regelbrudTekst,
   tidsrumTekst,
   tjekTidsrum,
 } from "./regler";
@@ -80,8 +80,8 @@ export async function opretBooking(
   const start = danskTidTilInstant(vaerdier.dato, startMin);
   const slut = danskTidTilInstant(vaerdier.dato, slutMin);
 
-  for (const brud of tjekTidsrum(start, slut, new Date())) {
-    feltfejl.push(REGELBRUD_TEKST[brud]);
+  for (const brud of tjekTidsrum(lokale.slug, start, slut, new Date())) {
+    feltfejl.push(regelbrudTekst(brud, lokale.slug));
   }
 
   // Forsøgstællingen sker først her, efter at alt det, der kan afgøres uden
