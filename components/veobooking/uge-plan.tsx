@@ -50,7 +50,7 @@ type Punkt = {
 
 function beskrivelse(b: VeoBooking, venteliste: number | null): string {
   const kamp =
-    b.sted === "ude" && b.kampStart && b.kampSlut
+    b.kampStart && b.kampSlut
       ? `, kamp kl. ${visKl(b.kampStart)}–${visKl(b.kampSlut)}`
       : "";
   const status = venteliste ? `venteliste nr. ${venteliste}` : "har et kamera";
@@ -198,7 +198,7 @@ export default function UgePlan({
       const p = st.get(b.id);
       const nr = p?.venteliste ? p.nr : null;
       const ude = b.sted === "ude";
-      const kampFra = ude && b.kampStart ? b.kampStart : b.start;
+      const kampFra = b.kampStart ? b.kampStart : b.start;
       return {
         noegle: b.id,
         fra: minutter(b.start),

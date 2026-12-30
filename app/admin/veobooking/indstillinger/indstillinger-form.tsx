@@ -36,12 +36,20 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
   const [frist, setFrist] = useState(String(start.fristDage));
   const [svarTil, setSvarTil] = useState(start.svarTil ?? "");
   const [link, setLink] = useState(start.kalenderLink ?? "");
+  const kt = start.kameraTid;
+  const [tider, setTider] = useState({
+    hjemmeFoer: String(kt.hjemmeFoer),
+    hjemmeEfter: String(kt.hjemmeEfter),
+    udeFoer: String(kt.udeFoer),
+    udeEfter: String(kt.udeEfter),
+  });
   const [besked, setBesked] = useState<Besked>(null);
   const [kampBesked, setKampBesked] = useState<Besked>(null);
   const [kopieret, setKopieret] = useState(false);
   const [venter, koer] = useTransition();
 
   const aendret =
+    (Object.keys(tider) as (keyof typeof tider)[]).some((n) => tider[n] !== String(kt[n])) ||
     frist !== String(start.fristDage) || svarTil !== (start.svarTil ?? "") || link !== (start.kalenderLink ?? "");
 
   return (
@@ -51,7 +59,7 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
         onSubmit={(e) => {
           e.preventDefault();
           koer(async () => {
-            const s = await gemVeoIndstillinger({ frist, svarTil, kalenderLink: link });
+            const s = await gemVeoIndstillinger({ frist, svarTil, kalenderLink: link, ...tider });
             setBesked(s.ok ? { ok: true, tekst: "Gemt." } : { ok: false, tekst: s.fejl });
           });
         }}
@@ -77,6 +85,55 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
             <span className="text-sm text-slate-700">dage før kampdagen</span>
           </div>
           <p className={HJAELP}>Senere bookinger går ikke foran nogen.</p>
+        </div>
+
+        <div className={KORT}>
+          <p className={MAERKAT}>Kameraet reserveres omkring kampen</p>
+          <div className="mt-2 grid gap-2 text-sm text-slate-700">
+            {(
+              [
+                ["Hjemmekamp", "hjemmeFoer", "hjemmeEfter"],
+                ["Udekamp", "udeFoer", "udeEfter"],
+              ] as const
+            ).map(([navn, foer, efter]) => (
+              <div key={navn} className="flex flex-wrap items-center gap-2">
+                <span className="w-28 font-semibold text-slate-950">{navn}</span>
+                <input
+                  aria-label={`${navn}: minutter før kampstart`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={360}
+                  step={15}
+                  value={tider[foer]}
+                  onChange={(e) => {
+                    setTider((t) => ({ ...t, [foer]: e.target.value }));
+                    setBesked(null);
+                  }}
+                  className={`${FELT} w-20`}
+                />
+                <span>min. før kampstart og</span>
+                <input
+                  aria-label={`${navn}: minutter efter kampslut`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={360}
+                  step={15}
+                  value={tider[efter]}
+                  onChange={(e) => {
+                    setTider((t) => ({ ...t, [efter]: e.target.value }));
+                    setBesked(null);
+                  }}
+                  className={`${FELT} w-20`}
+                />
+                <span>min. efter kampslut</span>
+              </div>
+            ))}
+          </div>
+          <p className={HJAELP}>
+            Gælder nye bookinger. Bookinger, der allerede er lavet, beholder deres tider. 180 min. er 3 timer.
+          </p>
         </div>
 
         <div className={KORT}>

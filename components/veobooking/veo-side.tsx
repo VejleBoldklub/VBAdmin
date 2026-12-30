@@ -3,13 +3,16 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  kameraTid,
+  STANDARD_KAMERATID,
+  type KameraTid,
+  type Sted,
   kampLaengde,
   klampet,
   KVARTER,
   minutter,
   normalEmail,
   normalTlf,
-  TRANSPORT,
   virkning,
   visKl,
   visTlf,
@@ -50,6 +53,8 @@ type Props = {
   kunneIkkeLaese?: boolean;
   // Kampe fra DBU for hold med "Vis kampe i kalender", som ikke er booket.
   kampe?: KalenderKamp[];
+  // Kameraets tid før og efter kampen, fra Admin.
+  kameraTid?: KameraTid;
 };
 
 const NAV =
@@ -93,6 +98,7 @@ export default function VeoSide({
   kunLaes,
   kunneIkkeLaese,
   kampe: alleKampe = [],
+  kameraTid: kt = STANDARD_KAMERATID,
 }: Props) {
   const kampe = alleKampe.filter((k) => !k.fravalgt);
   const fravalgte = alleKampe.filter((k) => k.fravalgt);
@@ -159,38 +165,17 @@ export default function VeoSide({
       const n = { ...f, [felt]: vaerdi };
       // Ændres hold eller dato, er det ikke længere DBU-kampen, der bookes.
       if (felt === "hold" || felt === "dato") n.kampId = undefined;
-      // Ved en udekamp foreslås kameraets tid ud fra kampen, med transport.
-      if (
-        n.sted === "ude" &&
-        (felt === "kampStart" || felt === "kampSlut" || felt === "sted")
-      ) {
+      // Kameraets tid foreslås ud fra kampen og Admins tider før og efter.
+      // Fra og Til kan rettes bagefter.
+      if (felt === "kampStart" || felt === "kampSlut" || felt === "sted") {
         if (felt === "kampStart" && vaerdi && !n.kampSlut)
-          n.kampSlut = klampet(minutter(vaerdi) + 120);
-        const forTid =
-          f.kampStart && f.start
-            ? minutter(f.kampStart) - minutter(f.start)
-            : TRANSPORT;
-        const efterTid =
-          f.kampSlut && f.slut
-            ? minutter(f.slut) - minutter(f.kampSlut)
-            : TRANSPORT;
-        if (felt === "sted") {
-          n.kampStart = f.start;
-          n.kampSlut = f.slut;
-          n.start = f.start ? klampet(minutter(f.start) - TRANSPORT) : "";
-          n.slut = f.slut ? klampet(minutter(f.slut) + TRANSPORT) : "";
-        } else {
-          if (n.kampStart) n.start = klampet(minutter(n.kampStart) - forTid);
-          if (n.kampSlut) n.slut = klampet(minutter(n.kampSlut) + efterTid);
+          n.kampSlut = klampet(minutter(vaerdi) + kampLaengde(n.hold));
+        if (n.kampStart && n.kampSlut && n.kampStart < n.kampSlut) {
+          const t = kameraTid(n.sted as Sted, n.kampStart, n.kampSlut, kt);
+          n.start = t.start;
+          n.slut = t.slut;
         }
       }
-      if (n.sted === "hjemme" && felt === "sted") {
-        n.start = f.kampStart || f.start;
-        n.slut = f.kampSlut || f.slut;
-        n.kampStart = n.kampSlut = "";
-      }
-      if (n.sted === "hjemme" && felt === "start" && vaerdi && !n.slut)
-        n.slut = klampet(minutter(vaerdi) + 120);
       return n;
     });
     if (felt === "dato" && /^\d{4}-\d\d-\d\d$/.test(vaerdi))
@@ -242,7 +227,6 @@ export default function VeoSide({
     const op = (m: number) => klampet(Math.ceil(m / KVARTER) * KVARTER);
     const kampMin = minutter(k.kl);
     const slutMin = kampMin + kampLaengde(k.hold);
-    const ude = k.sted === "ude";
     setRetId(null);
     setFejl("");
     setV({
@@ -251,10 +235,9 @@ export default function VeoSide({
       dato: k.dato,
       sted: k.sted,
       modstander: k.modstander,
-      start: ude ? ned(kampMin - TRANSPORT) : ned(kampMin),
-      slut: ude ? op(slutMin + TRANSPORT) : op(slutMin),
-      kampStart: ude ? ned(kampMin) : "",
-      kampSlut: ude ? op(slutMin) : "",
+      ...kameraTid(k.sted, ned(kampMin), op(slutMin), kt),
+      kampStart: ned(kampMin),
+      kampSlut: op(slutMin),
       navn: kontakt.navn || v.navn,
       mobil: visTlf(kontakt.mobil) || v.mobil,
       email: kontakt.email || v.email,
@@ -293,8 +276,9 @@ export default function VeoSide({
       modstander: b.modstander,
       start: b.start,
       slut: b.slut,
-      kampStart: b.kampStart ?? "",
-      kampSlut: b.kampSlut ?? "",
+      // Ældre hjemmebookinger har ingen kamptid: kameraets tid bruges.
+      kampStart: b.kampStart ?? b.start,
+      kampSlut: b.kampSlut ?? b.slut,
       navn: b.navn ?? "",
       mobil: visTlf(b.mobil),
       // Trænersiden får ikke mailen med. Tom betyder: behold den gemte.
@@ -509,26 +493,25 @@ export default function VeoSide({
 
               <TidVaelger
                 id="start"
-                label={ude ? "Kampstart" : "Start"}
-                vaerdi={ude ? v.kampStart : v.start}
-                saet={(x) => saet(ude ? "kampStart" : "start", x)}
+                label="Kampstart"
+                vaerdi={v.kampStart}
+                saet={(x) => saet("kampStart", x)}
               />
               <TidVaelger
                 id="slut"
-                label={ude ? "Kampslut" : "Slut"}
-                vaerdi={ude ? v.kampSlut : v.slut}
-                saet={(x) => saet(ude ? "kampSlut" : "slut", x)}
+                label="Kampslut"
+                vaerdi={v.kampSlut}
+                saet={(x) => saet("kampSlut", x)}
               />
 
-              {ude && (
+              {(
                 <fieldset className="col-span-2 rounded-lg bg-slate-50 p-3">
                   <legend className="sr-only">Kamera reserveret</legend>
                   <p className="text-sm font-semibold text-slate-800">
                     Kamera reserveret
                   </p>
                   <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                    Foreslået halvanden time før og efter kampen til transport.
-                    Ret tiderne, hvis turen er kortere eller længere.
+                    Foreslået {ude ? `${tekstMin(kt.udeFoer)} før og ${tekstMin(kt.udeEfter)} efter udekampen` : `${tekstMin(kt.hjemmeFoer)} før og ${tekstMin(kt.hjemmeEfter)} efter kampen`}. Ret tiderne, hvis det passer bedre.
                   </p>
                   <div className="mt-2 grid grid-cols-2 gap-3">
                     <TidVaelger
@@ -908,24 +891,22 @@ export default function VeoSide({
   );
 }
 
+function tekstMin(m: number): string {
+  if (m % 60 === 0 && m >= 60) return m === 60 ? "1 time" : `${m / 60} timer`;
+  return `${m} min.`;
+}
+
 function tjekFormular(v: Indtastning, iDag: string, ny: boolean): string {
   if (!v.hold) return "Vælg et hold.";
   if (!v.dato) return "Vælg en dato.";
   if (ny && v.dato < iDag) return "Datoen er passeret. Vælg en kommende dato.";
   if (!v.modstander.trim()) return "Skriv modstanderen.";
-  if (v.sted === "ude") {
-    if (!v.kampStart || !v.kampSlut) return "Vælg kampstart og kampslut.";
-    if (v.kampStart >= v.kampSlut)
-      return "Kampslut skal ligge efter kampstart.";
-    if (!v.start || v.start > v.kampStart)
-      return "Kameraet skal være reserveret fra senest kampstart.";
-    if (!v.slut || v.slut < v.kampSlut)
-      return "Kameraet skal være reserveret til mindst kampslut.";
-  } else {
-    if (!v.start || !v.slut) return "Vælg start og slut.";
-    if (v.start >= v.slut)
-      return "Sluttidspunktet skal ligge efter starttidspunktet.";
-  }
+  if (!v.kampStart || !v.kampSlut) return "Vælg kampstart og kampslut.";
+  if (v.kampStart >= v.kampSlut) return "Kampslut skal ligge efter kampstart.";
+  if (!v.start || v.start > v.kampStart)
+    return "Kameraet skal være reserveret fra senest kampstart.";
+  if (!v.slut || v.slut < v.kampSlut)
+    return "Kameraet skal være reserveret til mindst kampslut.";
   if (v.navn.trim().length < 2)
     return "Skriv dit navn, så de andre hold kan kontakte dig.";
   if (!normalTlf(v.mobil)) return "Skriv et mobilnummer med 8 cifre.";

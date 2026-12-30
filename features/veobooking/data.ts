@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import {
   STANDARD_FRIST_DAGE,
   STANDARD_HOLD,
+  STANDARD_KAMERATID,
+  type KameraTid,
   type KalenderKamp,
   type Sted,
   type VeoBooking,
@@ -149,6 +151,7 @@ export type Indstillinger = {
   kampeHentet: string | null;
   kampeStatus: string | null;
   kalenderLink: string | null;
+  kameraTid: KameraTid;
 };
 
 // VEO-bookingens indstillinger fra Admin. Kan de ikke læses, bruges standarden.
@@ -159,11 +162,12 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
     kampeHentet: null,
     kampeStatus: null,
     kalenderLink: null,
+    kameraTid: STANDARD_KAMERATID,
   };
   try {
     const { data, error } = await supabaseAdmin
       .from("veo_indstillinger")
-      .select("frist_dage,svar_til,kampe_hentet,kampe_status,kalender_link")
+      .select("*")
       .eq("id", 1)
       .maybeSingle();
     if (error) {
@@ -176,6 +180,10 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
       kampe_hentet: string | null;
       kampe_status: string | null;
       kalender_link: string | null;
+      hjemme_foer?: number;
+      hjemme_efter?: number;
+      ude_foer?: number;
+      ude_efter?: number;
     } | null;
     if (!d) return standard;
     return {
@@ -185,6 +193,12 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
       kampeHentet: d.kampe_hentet,
       kampeStatus: d.kampe_status,
       kalenderLink: d.kalender_link || null,
+      kameraTid: {
+        hjemmeFoer: d.hjemme_foer ?? STANDARD_KAMERATID.hjemmeFoer,
+        hjemmeEfter: d.hjemme_efter ?? STANDARD_KAMERATID.hjemmeEfter,
+        udeFoer: d.ude_foer ?? STANDARD_KAMERATID.udeFoer,
+        udeEfter: d.ude_efter ?? STANDARD_KAMERATID.udeEfter,
+      },
     };
   } catch (e) {
     console.error(

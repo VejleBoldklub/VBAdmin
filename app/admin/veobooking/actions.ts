@@ -91,9 +91,22 @@ export async function gemVeoIndstillinger(raa: unknown): Promise<GemSvar> {
   if (link && !/^https:\/\/([a-z0-9-]+\.)*vejleboldklub\.dk\//i.test(link))
     return { ok: false, fejl: "Linket skal være en adresse på vejleboldklub.dk, der starter med https://." };
 
+  const min: Record<string, number> = {};
+  for (const n of ["hjemmeFoer", "hjemmeEfter", "udeFoer", "udeEfter"]) {
+    const t = typeof x[n] === "string" ? (x[n] as string).trim() : "";
+    const v = Number(t);
+    if (!t || !Number.isInteger(v) || v < 0 || v > 360)
+      return { ok: false, fejl: "Kameraets tid før og efter kampen skal være hele minutter fra 0 til 360." };
+    min[n] = v;
+  }
+
   const { error } = await supabaseAdmin.from("veo_indstillinger").upsert({
     id: 1,
     frist_dage: frist,
+    hjemme_foer: min.hjemmeFoer,
+    hjemme_efter: min.hjemmeEfter,
+    ude_foer: min.udeFoer,
+    ude_efter: min.udeEfter,
     svar_til: svarTil || null,
     kalender_link: link || null,
     aendret: new Date().toISOString(),

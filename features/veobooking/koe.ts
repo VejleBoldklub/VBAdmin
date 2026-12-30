@@ -53,6 +53,22 @@ export const KVARTER = 15;
 // og efter kampen; træneren kan rette det.
 export const TRANSPORT = 90;
 
+// Kameraets reserverede tid omkring kampen, i minutter. Sættes i Admin.
+export type KameraTid = { hjemmeFoer: number; hjemmeEfter: number; udeFoer: number; udeEfter: number };
+export const STANDARD_KAMERATID: KameraTid = { hjemmeFoer: 30, hjemmeEfter: 30, udeFoer: 180, udeEfter: 180 };
+
+// Kameraets tid for en kamp: før-tiden rundes ned og efter-tiden op til et
+// kvarter og holdes inden for dagen (kl. 05.00-23.45), da en booking ligger på
+// én dato.
+export function kameraTid(sted: Sted, kampStart: string, kampSlut: string, t: KameraTid) {
+  const foer = sted === "ude" ? t.udeFoer : t.hjemmeFoer;
+  const efter = sted === "ude" ? t.udeEfter : t.hjemmeEfter;
+  return {
+    start: klampet(Math.floor((minutter(kampStart) - foer) / KVARTER) * KVARTER),
+    slut: klampet(Math.ceil((minutter(kampSlut) + efter) / KVARTER) * KVARTER),
+  };
+}
+
 export type Sted = "hjemme" | "ude";
 
 // Klokkeslæt er "TT:MM" hele vejen igennem, så de kan sammenlignes som tekst.

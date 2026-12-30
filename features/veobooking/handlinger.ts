@@ -139,7 +139,9 @@ function kontroller(
   if (!gyldigKl(start) || !gyldigKl(slut)) return "Vælg start og slut.";
   if (start >= slut)
     return "Sluttidspunktet skal ligge efter starttidspunktet.";
-  if (sted === "ude") {
+  // Kamptiden følger med alle nye bookinger. Ældre hjemmebookinger har ingen.
+  const harKamp = sted === "ude" || nyBooking || !!kampStart || !!kampSlut;
+  if (harKamp) {
     if (!gyldigKl(kampStart) || !gyldigKl(kampSlut) || kampStart >= kampSlut)
       return "Vælg kampstart og kampslut.";
     if (start > kampStart)
@@ -161,8 +163,8 @@ function kontroller(
     modstander,
     start_kl: start,
     slut_kl: slut,
-    kamp_start: sted === "ude" ? kampStart : null,
-    kamp_slut: sted === "ude" ? kampSlut : null,
+    kamp_start: harKamp ? kampStart : null,
+    kamp_slut: harKamp ? kampSlut : null,
     navn,
     mobil,
     ...(email ? { email } : {}),

@@ -106,7 +106,7 @@ export default function BookingListe({ bookinger, iDag, hold: alleHold, fristDag
                         <span className="text-sm font-bold text-red-700">{b.hold}</span>
                         <span className="text-sm text-slate-800">
                           mod {b.modstander} ({b.sted}
-                          {b.sted === "ude" && b.kampStart && b.kampSlut
+                          {b.kampStart && b.kampSlut
                             ? `, kamp kl. ${visKl(b.kampStart)}–${visKl(b.kampSlut)}`
                             : ""}
                           )
