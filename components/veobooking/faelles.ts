@@ -1,4 +1,4 @@
-import { FOERSTE, klokke, KVARTER, SIDSTE } from "@/features/veobooking/koe";
+import { FOERSTE, GAMLE_NAVNE, klokke, KVARTER, SIDSTE } from "@/features/veobooking/koe";
 
 // Delt mellem formularen og kampprogrammet.
 
@@ -12,22 +12,25 @@ for (let m = FOERSTE; m <= SIDSTE; m += KVARTER) TIDER.push(klokke(m));
 
 const HUSK = "veo-kontakt";
 
-export function laesKontakt(): { navn: string; mobil: string; hold: string } {
+export type Kontakt = { navn: string; mobil: string; hold: string; email: string };
+
+export function laesKontakt(): Kontakt {
   try {
     const v = JSON.parse(localStorage.getItem(HUSK) ?? "{}") as Record<string, unknown>;
     return {
       navn: typeof v.navn === "string" ? v.navn : "",
       mobil: typeof v.mobil === "string" ? v.mobil : "",
-      hold: typeof v.hold === "string" ? v.hold : "",
+      hold: typeof v.hold === "string" ? (GAMLE_NAVNE[v.hold] ?? v.hold) : "",
+      email: typeof v.email === "string" ? v.email : "",
     };
   } catch {
-    return { navn: "", mobil: "", hold: "" };
+    return { navn: "", mobil: "", hold: "", email: "" };
   }
 }
 
-export function huskKontakt(navn: string, mobil: string, hold: string) {
+export function huskKontakt(navn: string, mobil: string, hold: string, email: string) {
   try {
-    localStorage.setItem(HUSK, JSON.stringify({ navn, mobil, hold }));
+    localStorage.setItem(HUSK, JSON.stringify({ navn, mobil, hold, email }));
   } catch {
     // Privat browsing kan afvise localStorage. Så må navnet skrives igen næste gang.
   }

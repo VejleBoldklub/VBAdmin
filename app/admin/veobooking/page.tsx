@@ -1,35 +1,44 @@
 import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
-import { hentHold } from "@/features/veobooking/data";
-import HoldListe from "./hold-liste";
+import VeoSide from "@/components/veobooking/veo-side";
+import { danskTid } from "@/features/lokalebooking/regler";
+import { hentFristDage, hentHold, hentVeoBookinger } from "@/features/veobooking/data";
+import VeoFaner from "./faner";
 
-// Holdene til VEO-kameraerne og deres fortrinsret.
+// Alle VEO-bookinger i Admin: samme kalender og formular som trænersiden, med
+// bestillerens mail. Her kan klubben oprette, rette og aflyse.
 //
-// Ruten er dækket af proxy.ts. Handlingen kontrollerer derudover selv sin
-// adgang, se actions.ts.
+// Ruten er dækket af proxy.ts. Handlingerne i features/veobooking/handlinger.ts
+// godtager en, der er logget ind med adgang til VEO-booking.
 export const dynamic = "force-dynamic";
 
+function dageSiden(dato: string, dage: number): string {
+  const d = new Date(`${dato}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - dage);
+  return d.toISOString().slice(0, 10);
+}
+
 export default async function VeoBookingAdmin() {
-  const hold = await hentHold();
+  const iDag = danskTid(new Date()).dato;
+  const [hold, fristDage, r] = await Promise.all([
+    hentHold(),
+    hentFristDage(),
+    hentVeoBookinger(dageSiden(iDag, 365), true, true),
+  ]);
 
   return (
-    <AdminPageShell eyebrow="VEO-booking" title="Holdenes fortrinsret">
+    <AdminPageShell eyebrow="VEO-booking" title="Kalender og bookinger" wide>
       <Image src="/veo-logo.png" alt="VEO" width={800} height={260} className="mt-4 h-8 w-auto" />
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-        Er begge VEO-kameraer optaget, går holdet øverst på listen forrest. De andre kommer på
-        venteliste. Kun holdene her kan vælges, når trænerne booker på{" "}
-        <a
-          href="/veobooking"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-red-700 underline underline-offset-2"
-        >
-          bookingsiden
-        </a>
-        . Ændringer gælder med det samme, også for bookinger, der allerede er lavet.
-      </p>
+      <VeoFaner aktiv="kalender" />
       <div className="mt-6">
-        <HoldListe start={hold} />
+        <VeoSide
+          bookinger={r.ok ? r.bookinger : []}
+          iDag={iDag}
+          hold={hold.alle}
+          bookbare={hold.bookbare}
+          fristDage={fristDage}
+          kunneIkkeLaese={!r.ok}
+        />
       </div>
     </AdminPageShell>
   );

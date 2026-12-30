@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { klampet, minutter, normalTlf, SIDSTE, TRANSPORT, virkning, visTlf, type VeoBooking } from "@/features/veobooking/koe";
+import { klampet, minutter, normalEmail, normalTlf, SIDSTE, TRANSPORT, virkning, visTlf, type VeoBooking } from "@/features/veobooking/koe";
 import { laesKampprogram } from "@/features/veobooking/kampprogram";
 import { importerVeoKampe, type Indtastning } from "@/features/veobooking/handlinger";
 import { FELT, huskKontakt, laesKontakt, MAERKAT } from "./faelles";
@@ -13,6 +13,8 @@ type Props = {
   bookinger: VeoBooking[];
   iDag: string;
   alleHold: readonly string[];
+  bookbare: readonly string[];
+  fristDage: number;
   deaktiveret: boolean;
   efterImport: (forsteDato: string) => void;
   visBesked: (tekst: string) => void;
@@ -39,12 +41,13 @@ type Raekke = {
   problem: boolean;
 };
 
-export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, efterImport, visBesked }: Props) {
+export default function KampImport({ bookinger, iDag, alleHold, bookbare, fristDage, deaktiveret, efterImport, visBesked }: Props) {
   const [tekst, setTekst] = useState("");
   const [hold, setHold] = useState("");
   const [laengde, setLaengde] = useState("90");
   const [navn, setNavn] = useState("");
   const [mobil, setMobil] = useState("");
+  const [email, setEmail] = useState("");
   const [fravalgt, setFravalgt] = useState<Record<string, boolean>>({});
   const [fejl, setFejl] = useState("");
   const [venter, start] = useTransition();
@@ -54,9 +57,10 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
     /* eslint-disable react-hooks/set-state-in-effect -- localStorage findes først i browseren */
     setNavn(k.navn);
     setMobil(visTlf(k.mobil));
-    if (alleHold.includes(k.hold)) setHold(k.hold);
+    setEmail(k.email);
+    if (bookbare.includes(k.hold)) setHold(k.hold);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [alleHold]);
+  }, [bookbare]);
 
   const { raekker, sprungetOver } = useMemo(() => {
     const { kampe, sprungetOver } = laesKampprogram(tekst);
@@ -78,6 +82,7 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
         kampSlut: ude ? kampSlut : "",
         navn: "",
         mobil: "",
+        email: "",
       };
       const r: Raekke = { ...k, b, kanVaelges: false, note: "", problem: false };
       ud.push(r);
@@ -116,10 +121,10 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
           slut: b.slut,
           kampStart: null,
           kampSlut: null,
-          oprettet: "9999",
+          oprettet: new Date().toISOString(),
         };
         if (hold) {
-          const { plads, mister } = virkning(vb, [...bookinger, ...valgte], alleHold);
+          const { plads, mister } = virkning(vb, [...bookinger, ...valgte], alleHold, fristDage);
           r.problem = plads.venteliste;
           r.note = plads.venteliste
             ? `Venteliste nr. ${plads.nr} efter ${plads.foran.map((x) => x.hold).join(" og ")}`
@@ -131,7 +136,7 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
       }
     }
     return { raekker: ud, sprungetOver };
-  }, [tekst, hold, laengde, bookinger, iDag, fravalgt, alleHold]);
+  }, [tekst, hold, laengde, bookinger, iDag, fravalgt, alleHold, fristDage]);
 
   const valgte = raekker.filter((r) => r.kanVaelges && !fravalgt[r.noegle]);
   const konflikter = raekker.filter((r) => r.konflikt).length;
@@ -143,10 +148,12 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
     if (navn.trim().length < 2) return setFejl("Skriv dit navn, så de andre hold kan kontakte dig.");
     const tlf = normalTlf(mobil);
     if (!tlf) return setFejl("Skriv et mobilnummer med 8 cifre.");
+    const mail = normalEmail(email);
+    if (!mail) return setFejl("Skriv din mail, så du får besked, hvis I rykkes på venteliste.");
     start(async () => {
-      const s = await importerVeoKampe(valgte.map((r) => ({ ...r.b, hold, navn: navn.trim(), mobil: tlf })));
+      const s = await importerVeoKampe(valgte.map((r) => ({ ...r.b, hold, navn: navn.trim(), mobil: tlf, email: mail })));
       if (!s.ok) return setFejl(s.fejl);
-      huskKontakt(navn.trim(), tlf, hold);
+      huskKontakt(navn.trim(), tlf, hold, mail);
       const forste = valgte[0].dato;
       setTekst("");
       setFravalgt({});
@@ -175,7 +182,7 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
               </label>
               <select id="ihold" className={`${FELT} mt-1`} value={hold} onChange={(e) => setHold(e.target.value)}>
                 <option value="">Vælg hold</option>
-                {alleHold.map((h) => (
+                {bookbare.map((h) => (
                   <option key={h}>{h}</option>
                 ))}
               </select>
@@ -202,6 +209,12 @@ export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, eft
                 Mobilnummer
               </label>
               <input id="imobil" type="tel" maxLength={20} autoComplete="tel" className={`${FELT} mt-1`} value={mobil} onChange={(e) => setMobil(e.target.value)} />
+            </div>
+            <div className="col-span-2">
+              <label htmlFor="iemail" className={MAERKAT}>
+                Din mail
+              </label>
+              <input id="iemail" type="email" maxLength={120} autoComplete="email" className={`${FELT} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           </div>
           <div>
