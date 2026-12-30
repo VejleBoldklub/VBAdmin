@@ -392,3 +392,16 @@ export async function hentHold(): Promise<{
     visKampe: l.filter((h) => h.visKampe).map((h) => h.navn),
   };
 }
+
+// VEO-vejledningen i modulet Vejledninger. Trænersiden linker til den, når den
+// er publiceret.
+export const VEO_VEJLEDNING = "veo-booking";
+
+export async function veoVejledningPubliceret(): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("guides")
+    .select("publiceret")
+    .eq("slug", VEO_VEJLEDNING)
+    .maybeSingle();
+  return (data as { publiceret: boolean } | null)?.publiceret === true;
+}
