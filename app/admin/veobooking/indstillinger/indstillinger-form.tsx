@@ -145,7 +145,7 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
             type="email"
             value={svarTil}
             maxLength={120}
-            placeholder="fx veo@vejleboldklub.dk"
+            placeholder="fx veo.booking@vejleboldklub.dk"
             onChange={(e) => {
               setSvarTil(e.target.value);
               setBesked(null);

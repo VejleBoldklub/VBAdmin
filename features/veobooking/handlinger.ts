@@ -16,6 +16,8 @@ import {
 } from "./data";
 import { mailOmAendringer } from "./mail";
 import { maaSeTraenerside } from "./kun-traenerlogin";
+import { bekraeftKode, hvem, ikkeDitHold, logUd, maaRette, nyKode } from "./traener";
+import { sendMail } from "@/features/lokalebooking/mail";
 import {
   erHold,
   FOERSTE,
@@ -248,6 +250,7 @@ async function resultatTekst(
   rettet: boolean,
   alleHold: readonly string[],
   fristDage: number,
+  visMobil: boolean,
 ): Promise<string> {
   const hvad = `${r.hold} mod ${r.modstander}, ${kortDato(r.dato)} kl. ${visKl(r.start_kl)}–${visKl(r.slut_kl)}`;
   const dag = await hentDag(r.dato);
@@ -257,7 +260,7 @@ async function resultatTekst(
   if (plads.venteliste) return `På venteliste som nr. ${plads.nr}: ${hvad}`;
   const udenMail = mister.filter((x) => !x.email);
   const ramt = mister.length
-    ? ` ${mister.map((x) => `${x.hold} (${x.navn}, ${x.mobil})`).join(" og ")} er rykket på venteliste${
+    ? ` ${mister.map((x) => (visMobil ? `${x.hold} (${x.navn}, ${x.mobil})` : `${x.hold} (${x.navn})`)).join(" og ")} er rykket på venteliste${
         udenMail.length
           ? ". Giv dem besked, de har ikke skrevet en mail."
           : " og har fået en mail."
@@ -302,12 +305,12 @@ function mailBagefter(
   });
 }
 
-type Gammel = { dato: string };
+type Gammel = { dato: string; hold: string };
 
 async function hentGammel(id: string): Promise<Gammel | null> {
   const { data } = await supabaseAdmin
     .from("veo_bookinger")
-    .select("dato")
+    .select("dato,hold")
     .eq("id", id)
     .maybeSingle();
   return (data as Gammel | null) ?? null;
@@ -331,6 +334,13 @@ export async function gemVeoBooking(
 
   const stop = await spaerret();
   if (stop) return stop;
+
+  const h = await hvem();
+  if (!maaRette(h, r.hold)) return { ok: false, fejl: ikkeDitHold(r.hold) };
+  if (rettelse) {
+    const g = await hentGammel(id);
+    if (g && !maaRette(h, g.hold)) return { ok: false, fejl: ikkeDitHold(g.hold) };
+  }
 
   const kampFejl = await tjekKamp(r);
   if (kampFejl) return { ok: false, fejl: kampFejl };
@@ -364,7 +374,7 @@ export async function gemVeoBooking(
     mailBagefter(foer, new Set([id]), alleHold, fristDage);
     return {
       ok: true,
-      besked: await resultatTekst(id, r, true, alleHold, fristDage),
+      besked: await resultatTekst(id, r, true, alleHold, fristDage, !!(h.admin || h.traener)),
     };
   }
 
@@ -389,6 +399,7 @@ export async function gemVeoBooking(
       false,
       alleHold,
       fristDage,
+      !!(h.admin || h.traener),
     ),
   };
 }
@@ -404,6 +415,8 @@ export async function sletVeoBooking(id: unknown): Promise<Svar> {
     hentFristDage(),
     hentGammel(id),
   ]);
+  const h = await hvem();
+  if (gammel && !maaRette(h, gammel.hold)) return { ok: false, fejl: ikkeDitHold(gammel.hold) };
   const foer = gammel ? await foerAendring([gammel.dato]) : null;
   const { data, error } = await supabaseAdmin
     .from("veo_bookinger")
@@ -437,6 +450,8 @@ export async function fortrydVeoSletning(id: unknown): Promise<Svar> {
     hentFristDage(),
     hentGammel(id),
   ]);
+  const h = await hvem();
+  if (gammel && !maaRette(h, gammel.hold)) return { ok: false, fejl: ikkeDitHold(gammel.hold) };
   const foer = gammel ? await foerAendring([gammel.dato]) : null;
   const graense = new Date(Date.now() - 15 * 60_000).toISOString();
   const { data, error } = await supabaseAdmin
@@ -462,6 +477,9 @@ export async function fravaelgVeoKamp(
     return { ok: false, fejl: GENERISK };
   const stop = await spaerret();
   if (stop) return stop;
+  const { data: kamp } = await supabaseAdmin.from("veo_kampe").select("hold").eq("id", id).maybeSingle();
+  const kampHold = (kamp as { hold: string } | null)?.hold;
+  if (kampHold && !maaRette(await hvem(), kampHold)) return { ok: false, fejl: ikkeDitHold(kampHold) };
   const af = typeof navn === "string" ? navn.trim().slice(0, 80) : "";
   const { data, error } = await supabaseAdmin
     .from("veo_kampe")
@@ -482,6 +500,9 @@ export async function fortrydVeoFravalg(id: unknown): Promise<Svar> {
     return { ok: false, fejl: GENERISK };
   const stop = await spaerret();
   if (stop) return stop;
+  const { data: kamp } = await supabaseAdmin.from("veo_kampe").select("hold").eq("id", id).maybeSingle();
+  const kampHold = (kamp as { hold: string } | null)?.hold;
+  if (kampHold && !maaRette(await hvem(), kampHold)) return { ok: false, fejl: ikkeDitHold(kampHold) };
   const { data, error } = await supabaseAdmin
     .from("veo_kampe")
     .update({ fravalgt: null, fravalgt_af: null })
@@ -490,4 +511,45 @@ export async function fortrydVeoFravalg(id: unknown): Promise<Svar> {
   if (error || !data?.length) return { ok: false, fejl: GENERISK };
   opdaterSider();
   return { ok: true, besked: "Kampen kan bookes igen." };
+}
+
+// Login for holdansvarlige: en engangskode på mail. Svaret er det samme, uanset
+// om mailen står på listen, så listen ikke kan afprøves udefra.
+const KODE_SENDT =
+  "Står mailen på listen over holdansvarlige, får du en kode om lidt. Tjek også spam.";
+
+export async function sendVeoKode(raaEmail: unknown): Promise<Svar> {
+  const email = normalEmail(typeof raaEmail === "string" ? raaEmail.trim().slice(0, 120) : "");
+  if (!email) return { ok: false, fejl: "Skriv din mail." };
+  const stop = await spaerret();
+  if (stop) return stop;
+  // Mailen sendes efter svaret, så svartiden ikke afslører, om mailen står på listen.
+  after(async () => {
+    const k = await nyKode(email);
+    if (!k) return;
+    const { svarTil } = await hentIndstillinger();
+    const tekst = `Hej ${k.navn}\n\nDin kode til VEO-booking er ${k.kode}. Den gælder i 15 minutter.\n\nHar du ikke bedt om den, kan du se bort fra mailen.`;
+    const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a"><div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px"><p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:.15em;text-transform:uppercase;color:#b91c1c">VEO-booking · Vejle Boldklub</p><p style="margin:16px 0 8px;font-size:15px">Din kode er</p><p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:.2em">${k.kode}</p><p style="margin:0;font-size:13px;color:#475569">Den gælder i 15 minutter. Har du ikke bedt om den, kan du se bort fra mailen.</p></div></body></html>`;
+    const r = await sendMail({ til: email, emne: `Din VEO-kode: ${k.kode}`, html, tekst, fraNavn: "VEO-booking Vejle Boldklub", svarTil });
+    if (!r.ok) console.error(`VEO-kode kunne ikke sendes: ${r.grund}`);
+  });
+  return { ok: true, besked: KODE_SENDT };
+}
+
+export async function bekraeftVeoKode(raaEmail: unknown, raaKode: unknown): Promise<Svar> {
+  const email = normalEmail(typeof raaEmail === "string" ? raaEmail.trim().slice(0, 120) : "");
+  const kode = typeof raaKode === "string" ? raaKode.replace(/\s/g, "") : "";
+  if (!email || !/^\d{6}$/.test(kode)) return { ok: false, fejl: "Skriv de 6 cifre fra mailen." };
+  const stop = await spaerret();
+  if (stop) return stop;
+  if (!(await bekraeftKode(email, kode)))
+    return { ok: false, fejl: "Koden passer ikke eller er udløbet. Bed om en ny." };
+  opdaterSider();
+  return { ok: true, besked: "Du er logget ind. Siden husker dig på denne enhed." };
+}
+
+export async function logUdVeo(): Promise<Svar> {
+  await logUd();
+  opdaterSider();
+  return { ok: true, besked: "Du er logget ud." };
 }

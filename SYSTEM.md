@@ -220,6 +220,13 @@ Ruter, begge uden for adminlayoutet og kun indlejret bag Trænerlogin:
 - `/veobooking` — trænernes side, vist i en iframe på klubbens hjemmeside bag Trænerlogin. Siden vises kun indlejret på vejleboldklub.dk (frame-ancestors + Sec-Fetch-Dest) eller for en VBAdmin-bruger med adgang til VEO-booking. Åbnes linket direkte, vises en henvisning til Trænerlogin. Det er en spærre mod at dele og åbne linket, ikke et login: se `features/veobooking/kun-traenerlogin.ts`. Booking, ret, slet og import af et helt kampprogram kopieret fra KampKlar på mit.dbu.
 - `/veobooking/kalender` — kalender kun til at se, delt i trænernes lukkede Facebook-gruppe. Bag Trænerlogin på samme måde som bookingsiden.
 
+Holdansvarlige (fra 30.12.2026, `supabase/veobooking-ansvarlige.sql`, `features/veobooking/traener.ts`):
+
+- I Admin > VEO-booking > Hold sættes en eller flere ansvarlige pr. hold (navn, mail, mobil, flere hold pr. person, tabellen `veo_ansvarlige`). Kun holdets ansvarlige kan booke, rette, slette og vælge "Skal ikke bruge VEO" på trænersiden. Et hold uden ansvarlig kan kun bookes fra Admin. Admin med adgang til VEO-booking kan alt.
+- Den ansvarlige logger ind på trænersiden med sin mail og en 6-cifret kode sendt på mail (`veo_koder`, kun hash, 15 min, højst 5 forsøg pr. kode og 5 koder pr. mail i timen, plus IP-grænsen). Svaret er det samme, uanset om mailen står på listen. Bagefter husker cookien `veo_traener` (HttpOnly, Secure, SameSite=Lax, 180 dage, kun hash i `veo_sessioner`) browseren. Iframen hentes fra admin.vejleboldklub.dk, altså samme site som www.vejleboldklub.dk, så cookien virker også i Safari.
+- Reglen håndhæves på serveren i hver handling (`hvem()` og `maaRette()`), ikke kun ved at skjule knapper.
+- Mobilnumre på bookinger vises kun for indloggede ansvarlige og Admin.
+
 Regler:
 
 - Der bookes en tid, ikke et bestemt kamera. Er begge kameraer optaget, går holdene forrest i den rækkefølge, der er sat i Admin (fra 30.12.2026: C-Ligaen Kvinder, Serie 1 Kvinder, U17 Piger, U15 Piger og ned til U6 Piger), derefter den ældste booking. Fortrinsretten gælder kun for bookinger lavet mindst `frist_dage` (standard 4, rettes i Admin, tabellen `veo_indstillinger`) før kampdagen. Senere bookinger går ikke foran nogen og står i den rækkefølge, de blev lavet, efter dem med fortrinsret. Flyttes en booking til en anden dato, tæller den som ny (`oprettet` sættes til nu). Resten står på venteliste. Pladserne gemmes ikke, men regnes ud af listen hver gang, så den næste rykker op, når en booking slettes. Der er derfor ingen udelukkelsesregel i databasen.

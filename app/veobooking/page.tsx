@@ -10,6 +10,8 @@ import {
   hentVeoBookinger,
 } from "@/features/veobooking/data";
 import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
+import { hvem } from "@/features/veobooking/traener";
+import TraenerLogin from "@/components/veobooking/traener-login";
 import KunTraenerlogin from "@/components/veobooking/kun-traenerlogin";
 import VeoSide from "@/components/veobooking/veo-side";
 
@@ -20,8 +22,9 @@ import VeoSide from "@/components/veobooking/veo-side";
 // ikke hemmelig, og Trænerlogin er ingen spærre: se features/veobooking/.
 //
 // Navn og mobil på den, der har booket, står på siden, så to hold kan finde
-// hinanden, når kameraerne er optaget. Den offentlige kalender på
-// /veobooking/kalender viser dem ikke.
+// hinanden, når kameraerne er optaget. Mobilnumre vises kun for ansvarlige, der
+// har bekræftet deres mail (og for Admin). Kun holdets ansvarlige kan booke og
+// rette for holdet: se features/veobooking/traener.ts.
 
 export const dynamic = "force-dynamic";
 
@@ -44,14 +47,22 @@ export default async function VeoBookingPage() {
   }
 
   const iDag = danskTid(new Date()).dato;
-  const [hold, ind, vejledning] = await Promise.all([hentHold(), hentIndstillinger(), veoVejledningPubliceret()]);
+  const [hold, ind, vejledning, h] = await Promise.all([
+    hentHold(),
+    hentIndstillinger(),
+    veoVejledningPubliceret(),
+    hvem(),
+  ]);
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
+  const t = h.traener;
+  const visMobil = h.admin || !!t;
+  const bookinger = r.ok ? r.bookinger.map((b) => (visMobil ? b : { ...b, mobil: undefined })) : [];
 
   const kampe = await hentKampe(iDag, hold.visKampe);
 
   return (
-    <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
-      <div className="mx-auto w-full max-w-6xl">
+    <main className="min-h-screen bg-white px-2 py-3 text-slate-950 sm:px-3">
+      <div className="w-full">
         <div className="mb-4 flex items-center gap-3">
           <Image
             src="/veo-logo.png"
@@ -66,7 +77,7 @@ export default async function VeoBookingPage() {
           </h1>
         </div>
         <VeoSide
-          bookinger={r.ok ? r.bookinger : []}
+          bookinger={bookinger}
           iDag={iDag}
           hold={hold.alle}
           bookbare={hold.bookbare}
@@ -76,6 +87,9 @@ export default async function VeoBookingPage() {
           dublettjek={kampe.alle}
           vejledning={vejledning ? `/guides/${VEO_VEJLEDNING}` : undefined}
           kunneIkkeLaese={!r.ok}
+          mine={h.admin ? undefined : (t?.hold ?? [])}
+          kontakt={t ? { navn: t.navn, mobil: t.mobil, email: t.email } : undefined}
+          login={h.admin && !t ? undefined : <TraenerLogin traener={t ? { navn: t.navn, hold: t.hold } : null} />}
         />
       </div>
     </main>

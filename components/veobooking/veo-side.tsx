@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   kameraTid,
@@ -61,6 +61,13 @@ type Props = {
   dublettjek?: KalenderKamp[];
   // Adressen på VEO-vejledningen, når den er publiceret.
   vejledning?: string;
+  // Trænersiden: de hold, den indloggede ansvarlige må booke og rette. Mangler
+  // den, må alt (Admin). Serveren tjekker det samme i hver handling.
+  mine?: readonly string[];
+  // Den indloggede ansvarliges kontaktoplysninger, udfyldt på forhånd.
+  kontakt?: { navn: string; mobil: string; email: string };
+  // Login-boksen øverst på trænersiden.
+  login?: React.ReactNode;
 };
 
 const NAV =
@@ -107,11 +114,23 @@ export default function VeoSide({
   kameraTid: kt = STANDARD_KAMERATID,
   dublettjek = [],
   vejledning,
+  mine,
+  kontakt,
+  login,
 }: Props) {
   const kampe = alleKampe.filter((k) => !k.fravalgt);
   const fravalgte = alleKampe.filter((k) => k.fravalgt);
   const router = useRouter();
-  const bookbare = bookbareProp ?? alleHold;
+  const kanRette = (h: string) => !mine || mine.includes(h);
+  const bookbare = useMemo(
+    () => (bookbareProp ?? alleHold).filter((h) => !mine || mine.includes(h)),
+    [bookbareProp, alleHold, mine],
+  );
+  // Den indloggede ansvarliges oplysninger går forud for de huskede.
+  const lk = useCallback(
+    () => (kontakt ? { ...laesKontakt(), ...kontakt } : laesKontakt()),
+    [kontakt],
+  );
   // Datoer med en booking eller en ubooket kamp, fra i dag og frem.
   const kommende = useMemo(
     () =>
@@ -146,16 +165,16 @@ export default function VeoSide({
   // iframen, hvem der er logget ind, så det er det nærmeste, vi kommer.
   useEffect(() => {
     if (kunLaes) return;
-    const k = laesKontakt();
+    const k = lk();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage findes først i browseren
     setV((f) => ({
       ...f,
       navn: k.navn,
       mobil: visTlf(k.mobil),
       email: k.email,
-      hold: bookbare.includes(k.hold) ? k.hold : "",
+      hold: bookbare.includes(k.hold) ? k.hold : bookbare.length === 1 ? bookbare[0] : "",
     }));
-  }, [kunLaes, bookbare]);
+  }, [kunLaes, bookbare, lk]);
 
   useEffect(() => {
     if (!toast) return;
@@ -203,7 +222,7 @@ export default function VeoSide({
   const nulstil = () => {
     setRetId(null);
     setFejl("");
-    const k = laesKontakt();
+    const k = lk();
     setV({
       ...TOM,
       hold: v.hold,
@@ -227,9 +246,17 @@ export default function VeoSide({
 
   // En kamp fra DBU fylder formularen ud. Med huskede kontaktoplysninger er
   // der kun "Book tiden" tilbage.
+  const ikkeMit = (h: string) =>
+    setToast({
+      tekst: `Kun holdets ansvarlige kan booke og rette for ${h}.${
+        mine && mine.length === 0 ? " Er det dig, så log ind med din mail øverst på siden." : ""
+      }`,
+    });
+
   const vaelgKamp = (k: KalenderKamp) => {
     if (venter) return;
-    const kontakt = laesKontakt();
+    if (!kanRette(k.hold)) return ikkeMit(k.hold);
+    const kontakt = lk();
     // Tiderne vælges i kvarterer: start rundes ned, slut op, så kampen er dækket.
     const ned = (m: number) => klampet(Math.floor(m / KVARTER) * KVARTER);
     const op = (m: number) => klampet(Math.ceil(m / KVARTER) * KVARTER);
@@ -275,6 +302,7 @@ export default function VeoSide({
 
   const ret = (b: VeoBooking) => {
     if (venter) return;
+    if (!kanRette(b.hold)) return ikkeMit(b.hold);
     setRetId(b.id);
     setFejl("");
     setV({
@@ -298,6 +326,7 @@ export default function VeoSide({
 
   const slet = (b: VeoBooking) => {
     if (venter) return;
+    if (!kanRette(b.hold)) return ikkeMit(b.hold);
     start(async () => {
       const s = await sletVeoBooking(b.id);
       svar(
@@ -313,12 +342,14 @@ export default function VeoSide({
   // "Skal ikke bruge VEO": kampen er afklaret og forsvinder fra kalenderen.
   const fravaelg = (k: KalenderKamp) => {
     if (venter) return;
+    if (!kanRette(k.hold)) return ikkeMit(k.hold);
     start(async () =>
-      svar(await fravaelgVeoKamp(k.id, laesKontakt().navn || v.navn)),
+      svar(await fravaelgVeoKamp(k.id, lk().navn || v.navn)),
     );
   };
   const fortrydFravalg = (k: KalenderKamp) => {
     if (venter) return;
+    if (!kanRette(k.hold)) return ikkeMit(k.hold);
     start(async () => svar(await fortrydVeoFravalg(k.id)));
   };
 
@@ -379,7 +410,7 @@ export default function VeoSide({
         : `Begge kameraer er ledige ${dag} i tidsrummet.`;
     const { plads, mister } = virkning(ny, bookinger, alleHold, fristDage);
     const kontakt = (l: VeoBooking[]) =>
-      og(l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`));
+      og(l.map((x) => `${x.hold} (${x.navn}${x.mobil ? `, ${visTlf(x.mobil)}` : ""})`));
     if (plads.venteliste)
       return `!Begge kameraer er optaget ${dag}. I kommer på venteliste som nr. ${plads.nr} efter ${kontakt(plads.foran)}.`;
     if (mister.length)
@@ -402,6 +433,8 @@ export default function VeoSide({
           lidt.
         </p>
       )}
+
+      {login}
 
       {!kunLaes && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -428,6 +461,12 @@ export default function VeoSide({
             <button
               type="button"
               onClick={() => {
+                if (bookbare.length === 0)
+                  return setToast({
+                    tekst: mine && mine.length === 0
+                      ? "Log ind med din mail øverst på siden for at booke."
+                      : "Der er ingen hold, du kan booke for.",
+                  });
                 nulstil();
                 aabn();
               }}
@@ -720,7 +759,7 @@ export default function VeoSide({
                           start(async () => {
                             const s1 = await sletVeoBooking(b.id);
                             if (!s1.ok) return setFejl(s1.fejl);
-                            svar(await fravaelgVeoKamp(b.kampId!, laesKontakt().navn || v.navn), luk);
+                            svar(await fravaelgVeoKamp(b.kampId!, lk().navn || v.navn), luk);
                           });
                         }}
                         className={NAV}
@@ -843,7 +882,7 @@ export default function VeoSide({
                     }
               }
               kampe={kunLaes ? [] : alleKampe}
-              vaelgKamp={kunLaes ? undefined : (k) => setValgt(k)}
+              vaelgKamp={kunLaes ? undefined : (k) => (kanRette(k.hold) ? setValgt(k) : ikkeMit(k.hold))}
             />
           </div>
         </section>
