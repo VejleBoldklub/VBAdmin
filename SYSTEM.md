@@ -211,6 +211,28 @@ Databasefunktionen `slet_egen_booking` bruges ikke. Fordi id'et nu står i kalen
 
 Endnu ikke bygget: svarheaderne der tillader indlejring fra klubbens domæne.
 
+## 7a. Veo-booking
+
+Klubbens to Veo-kameraer bookes af trænerne. Modulet bygger på Jan Neergaards prototype og erstatter den.
+
+Ruter, begge uden login og uden for adminlayoutet:
+
+- `/veobooking` — trænernes side, vist i en iframe på klubbens hjemmeside bag Trænerlogin. Booking, ret, slet og import af et helt kampprogram kopieret fra KampKlar på mit.dbu.
+- `/veobooking/kalender` — offentlig kalender til at dele på Facebook. Kun til at se.
+
+Regler:
+
+- Der bookes en tid, ikke et bestemt kamera. Er begge kameraer optaget, går de ældste hold forrest i rækkefølgen i `features/veobooking/koe.ts` (C-Liga, Kvindeserien, U17, U15, U14, U13, U12), derefter den ældste booking. Resten står på venteliste. Pladserne gemmes ikke, men regnes ud af listen hver gang, så den næste rykker op, når en booking slettes. Der er derfor ingen udelukkelsesregel i databasen.
+- Ved en udekamp er kameraet væk i transporttiden. Bookingen gemmer både kameraets tid og kampens tid.
+- Alle på trænersiden kan rette og slette alle bookinger. Sletning er blød (`slettet`), og kan fortrydes i et kvarter.
+- Hold tilføjes i `HOLD` i `koe.ts`. Der er ingen liste over hold i databasen.
+
+Persondata: trænersiden viser navn og mobil på den, der har booket, så holdene kan finde hinanden. Den offentlige kalender henter dem slet ikke fra databasen. Der gemmes ingen e-mailadresse. Klubbens hjemmeside fortæller ikke iframen, hvem der er logget ind, så navn og mobil huskes i stedet i brugerens egen browser.
+
+Al læsning og skrivning sker med service_role fra `features/veobooking/`. Tabellen `veo_bookinger` har rækkesikkerhed uden policies, så anon-nøglen intet kan. Handlingerne kontrollerer selv alt input og tælles pr. IP i en spand for sig. Skemaet ligger i `supabase/veobooking.sql`.
+
+Kampnummer fra DBU gemmes ikke. Holdnumre skifter, og DBU's kampopslag kræver begge dele, så en automatisk opdatering ved flyttede kampe er ikke bygget.
+
 ## 8. Airtable
 
 Airtable kan senere anvendes som database til administrative moduler, blandt andet:

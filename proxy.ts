@@ -16,6 +16,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Hvad der IKKE beskyttes, og bevidst ikke må blive det:
 //   "/baneplan/*"           de offentlige baneplaner, vist i klubbens CMS
 //   "/lokalebooking/*"      den offentlige booking
+//   "/veobooking/*"         Veo-kameraerne og deres offentlige kalender
 //   "/infoskaerm/cafeteria" kioskskærmen, som ingen kan logge ind på
 //   "/signage/*"            Skærme Alliancens skærme (playeren)
 //   "/guides/*"             vejledningerne til trænerne, også indlejret
