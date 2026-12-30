@@ -86,6 +86,9 @@ export type KalenderKamp = {
   sted: Sted;
   modstander: string;
   spillested: string;
+  // Sat, når en træner har valgt, at kampen ikke skal have VEO.
+  fravalgt?: string | null;
+  fravalgtAf?: string | null;
 };
 
 // Kampens længde, når den bookes fra DBU's kampprogram. Træneren kan rette den.
@@ -135,7 +138,11 @@ type Tid = Pick<VeoBooking, "id" | "dato" | "start" | "slut">;
 
 function overlap<T extends Tid>(b: Tid, liste: T[]): T[] {
   return liste.filter(
-    (x) => x.id !== b.id && x.dato === b.dato && x.start < b.slut && x.slut > b.start
+    (x) =>
+      x.id !== b.id &&
+      x.dato === b.dato &&
+      x.start < b.slut &&
+      x.slut > b.start,
   );
 }
 
@@ -148,7 +155,10 @@ function overlap<T extends Tid>(b: Tid, liste: T[]): T[] {
 function optagetAf<T extends Tid>(b: Tid, liste: T[]): T[] | null {
   const o = overlap(b, liste);
   const fuld = new Set<T>();
-  const tider = [b.start, ...o.map((x) => x.start).filter((s) => s > b.start)].sort();
+  const tider = [
+    b.start,
+    ...o.map((x) => x.start).filter((s) => s > b.start),
+  ].sort();
   for (const t of tider) {
     const samtidig = o.filter((x) => x.start <= t && x.slut > t);
     if (samtidig.length >= KAMERAER) samtidig.forEach((x) => fuld.add(x));
@@ -167,20 +177,36 @@ export const STANDARD_FRIST_DAGE = 4;
 // Fortrinsretten gælder kun for bookinger, der er lavet mindst `fristDage` før
 // kampdagen. En booking lavet senere går ikke foran nogen: så kan et hold ikke
 // booke samme dag og tage kameraet fra et hold, der har planlagt efter det.
-export function harFortrinsret(b: Pick<VeoBooking, "dato" | "oprettet">, fristDage: number): boolean {
+export function harFortrinsret(
+  b: Pick<VeoBooking, "dato" | "oprettet">,
+  fristDage: number,
+): boolean {
   const oprettet = Date.parse(b.oprettet);
   if (Number.isNaN(oprettet)) return true;
-  return (Date.parse(`${b.dato}T00:00:00Z`) - oprettet) / 86_400_000 >= fristDage;
+  return (
+    (Date.parse(`${b.dato}T00:00:00Z`) - oprettet) / 86_400_000 >= fristDage
+  );
 }
 
 function tidsorden(a: VeoBooking, b: VeoBooking): number {
-  return a.oprettet < b.oprettet ? -1 : a.oprettet > b.oprettet ? 1 : a.id < b.id ? -1 : 1;
+  return a.oprettet < b.oprettet
+    ? -1
+    : a.oprettet > b.oprettet
+      ? 1
+      : a.id < b.id
+        ? -1
+        : 1;
 }
 
 // Rækkefølgen i køen: først bookinger med fortrinsret, efter holdets plads på
 // listen og derefter den ældste. Så bookinger lavet inden for fristen, i den
 // rækkefølge de blev lavet.
-function foerst(a: VeoBooking, b: VeoBooking, hold: readonly string[], fristDage: number): number {
+function foerst(
+  a: VeoBooking,
+  b: VeoBooking,
+  hold: readonly string[],
+  fristDage: number,
+): number {
   const fa = harFortrinsret(a, fristDage);
   const fb = harFortrinsret(b, fristDage);
   if (fa !== fb) return fa ? -1 : 1;
@@ -189,15 +215,14 @@ function foerst(a: VeoBooking, b: VeoBooking, hold: readonly string[], fristDage
 }
 
 export type Plads =
-  | { venteliste: false }
-  | { venteliste: true; nr: number; foran: VeoBooking[] };
+  { venteliste: false } | { venteliste: true; nr: number; foran: VeoBooking[] };
 
 // Hvem har et kamera, og hvem står på venteliste. Regnes altid ud af hele
 // listen, så den næste i køen rykker op, når en booking slettes.
 export function pladser(
   liste: VeoBooking[],
   hold: readonly string[],
-  fristDage: number
+  fristDage: number,
 ): Map<string, Plads> {
   const m = new Map<string, Plads>();
   const har: VeoBooking[] = [];
@@ -205,7 +230,11 @@ export function pladser(
   for (const b of [...liste].sort((a, b) => foerst(a, b, hold, fristDage))) {
     const foran = optagetAf(b, har);
     if (foran) {
-      m.set(b.id, { venteliste: true, foran, nr: overlap(b, venter).length + 1 });
+      m.set(b.id, {
+        venteliste: true,
+        foran,
+        nr: overlap(b, venter).length + 1,
+      });
       venter.push(b);
     } else {
       m.set(b.id, { venteliste: false });
@@ -220,13 +249,15 @@ export function virkning(
   b: VeoBooking,
   liste: VeoBooking[],
   hold: readonly string[],
-  fristDage: number
+  fristDage: number,
 ): { plads: Plads; mister: VeoBooking[] } {
   const rest = liste.filter((x) => x.id !== b.id && x.dato === b.dato);
   const foer = pladser(rest, hold, fristDage);
   const efter = pladser([...rest, b], hold, fristDage);
   return {
     plads: efter.get(b.id)!,
-    mister: rest.filter((x) => !foer.get(x.id)!.venteliste && efter.get(x.id)!.venteliste),
+    mister: rest.filter(
+      (x) => !foer.get(x.id)!.venteliste && efter.get(x.id)!.venteliste,
+    ),
   };
 }

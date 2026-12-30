@@ -17,13 +17,21 @@ import {
   type VeoBooking,
 } from "@/features/veobooking/koe";
 import {
+  fortrydVeoFravalg,
   fortrydVeoSletning,
+  fravaelgVeoKamp,
   gemVeoBooking,
   sletVeoBooking,
   type Indtastning,
   type Svar,
 } from "@/features/veobooking/handlinger";
-import { mandagForUge, naboUge, ugeNoegleForDato, ugensDatoer, ugeTitel } from "@/features/lokalebooking/uge";
+import {
+  mandagForUge,
+  naboUge,
+  ugeNoegleForDato,
+  ugensDatoer,
+  ugeTitel,
+} from "@/features/lokalebooking/uge";
 import UgePlan from "./uge-plan";
 import { FELT, huskKontakt, laesKontakt, MAERKAT, TIDER } from "./faelles";
 import BookingListe from "./booking-liste";
@@ -62,16 +70,32 @@ const TOM: Indtastning = {
 };
 
 function kortDag(dato: string): string {
-  return new Intl.DateTimeFormat("da-DK", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
-    new Date(`${dato}T00:00:00Z`)
-  );
+  return new Intl.DateTimeFormat("da-DK", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${dato}T00:00:00Z`));
 }
 
 function og(l: string[]): string {
-  return l.length > 1 ? `${l.slice(0, -1).join(", ")} og ${l.at(-1)}` : (l[0] ?? "");
+  return l.length > 1
+    ? `${l.slice(0, -1).join(", ")} og ${l.at(-1)}`
+    : (l[0] ?? "");
 }
 
-export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: bookbareProp, fristDage, kunLaes, kunneIkkeLaese, kampe = [] }: Props) {
+export default function VeoSide({
+  bookinger,
+  iDag,
+  hold: alleHold,
+  bookbare: bookbareProp,
+  fristDage,
+  kunLaes,
+  kunneIkkeLaese,
+  kampe: alleKampe = [],
+}: Props) {
+  const kampe = alleKampe.filter((k) => !k.fravalgt);
+  const fravalgte = alleKampe.filter((k) => k.fravalgt);
   const router = useRouter();
   const bookbare = bookbareProp ?? alleHold;
   const [uge, setUge] = useState(() => ugeNoegleForDato(iDag));
@@ -80,7 +104,10 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
   // Formularen vises først, når man trykker "Ny booking", en booking eller en kamp.
   const [aaben, setAaben] = useState(false);
   const [fejl, setFejl] = useState("");
-  const [toast, setToast] = useState<{ tekst: string; fortryd?: string } | null>(null);
+  const [toast, setToast] = useState<{
+    tekst: string;
+    fortryd?: string;
+  } | null>(null);
   const [venter, start] = useTransition();
   const formRef = useRef<HTMLElement>(null);
 
@@ -115,10 +142,20 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
       // Ændres hold eller dato, er det ikke længere DBU-kampen, der bookes.
       if (felt === "hold" || felt === "dato") n.kampId = undefined;
       // Ved en udekamp foreslås kameraets tid ud fra kampen, med transport.
-      if (n.sted === "ude" && (felt === "kampStart" || felt === "kampSlut" || felt === "sted")) {
-        if (felt === "kampStart" && vaerdi && !n.kampSlut) n.kampSlut = klampet(minutter(vaerdi) + 120);
-        const forTid = f.kampStart && f.start ? minutter(f.kampStart) - minutter(f.start) : TRANSPORT;
-        const efterTid = f.kampSlut && f.slut ? minutter(f.slut) - minutter(f.kampSlut) : TRANSPORT;
+      if (
+        n.sted === "ude" &&
+        (felt === "kampStart" || felt === "kampSlut" || felt === "sted")
+      ) {
+        if (felt === "kampStart" && vaerdi && !n.kampSlut)
+          n.kampSlut = klampet(minutter(vaerdi) + 120);
+        const forTid =
+          f.kampStart && f.start
+            ? minutter(f.kampStart) - minutter(f.start)
+            : TRANSPORT;
+        const efterTid =
+          f.kampSlut && f.slut
+            ? minutter(f.slut) - minutter(f.kampSlut)
+            : TRANSPORT;
         if (felt === "sted") {
           n.kampStart = f.start;
           n.kampSlut = f.slut;
@@ -134,10 +171,12 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
         n.slut = f.kampSlut || f.slut;
         n.kampStart = n.kampSlut = "";
       }
-      if (n.sted === "hjemme" && felt === "start" && vaerdi && !n.slut) n.slut = klampet(minutter(vaerdi) + 120);
+      if (n.sted === "hjemme" && felt === "start" && vaerdi && !n.slut)
+        n.slut = klampet(minutter(vaerdi) + 120);
       return n;
     });
-    if (felt === "dato" && /^\d{4}-\d\d-\d\d$/.test(vaerdi)) setUge(ugeNoegleForDato(vaerdi));
+    if (felt === "dato" && /^\d{4}-\d\d-\d\d$/.test(vaerdi))
+      setUge(ugeNoegleForDato(vaerdi));
   };
 
   const svar = (s: Svar, efter?: () => void, fortryd?: string) => {
@@ -170,7 +209,9 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
 
   const aabn = () => {
     setAaben(true);
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    requestAnimationFrame(() =>
+      formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
+    );
   };
 
   // En kamp fra DBU fylder formularen ud. Med huskede kontaktoplysninger er
@@ -210,9 +251,13 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
     if (fejlTekst) return setFejl(fejlTekst);
     const id = retId;
     start(async () => {
-      const s = await gemVeoBooking({ ...v, mobil: normalTlf(v.mobil), email: v.email.trim() }, id ?? "");
+      const s = await gemVeoBooking(
+        { ...v, mobil: normalTlf(v.mobil), email: v.email.trim() },
+        id ?? "",
+      );
       svar(s, () => {
-        if (!id) huskKontakt(v.navn, normalTlf(v.mobil), v.hold, normalEmail(v.email));
+        if (!id)
+          huskKontakt(v.navn, normalTlf(v.mobil), v.hold, normalEmail(v.email));
         setUge(ugeNoegleForDato(v.dato));
         luk();
       });
@@ -245,10 +290,26 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
     if (venter) return;
     start(async () => {
       const s = await sletVeoBooking(b.id);
-      svar(s, () => {
-        if (retId === b.id) nulstil();
-      }, b.id);
+      svar(
+        s,
+        () => {
+          if (retId === b.id) nulstil();
+        },
+        b.id,
+      );
     });
+  };
+
+  // "Skal ikke bruge VEO": kampen er afklaret og forsvinder fra kalenderen.
+  const fravaelg = (k: KalenderKamp) => {
+    if (venter) return;
+    start(async () =>
+      svar(await fravaelgVeoKamp(k.id, laesKontakt().navn || v.navn)),
+    );
+  };
+  const fortrydFravalg = (k: KalenderKamp) => {
+    if (venter) return;
+    start(async () => svar(await fortrydVeoFravalg(k.id)));
   };
 
   const fortryd = (id: string) => {
@@ -259,8 +320,10 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
   // Hvad sker der, hvis bookingen gemmes? Regnes på samme måde som på serveren.
   const status = useMemo(() => {
     if (kunLaes) return "";
-    if (!v.dato || !v.start || !v.slut) return "Vælg dato og tid for at se, om der er et kamera ledigt.";
-    if (v.start >= v.slut) return "Sluttidspunktet skal ligge efter starttidspunktet.";
+    if (!v.dato || !v.start || !v.slut)
+      return "Vælg dato og tid for at se, om der er et kamera ledigt.";
+    if (v.start >= v.slut)
+      return "Sluttidspunktet skal ligge efter starttidspunktet.";
     const gammel = bookinger.find((x) => x.id === retId);
     const ny: VeoBooking = {
       id: retId ?? "ny",
@@ -276,20 +339,29 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
     };
     const dag = kortDag(v.dato);
     const samtidig = bookinger.filter(
-      (x) => x.id !== ny.id && x.dato === ny.dato && x.start < ny.slut && x.slut > ny.start
+      (x) =>
+        x.id !== ny.id &&
+        x.dato === ny.dato &&
+        x.start < ny.slut &&
+        x.slut > ny.start,
     );
-    const navne = og(samtidig.map((x) => `${x.hold} kl. ${visKl(x.start)}–${visKl(x.slut)}`));
+    const navne = og(
+      samtidig.map((x) => `${x.hold} kl. ${visKl(x.start)}–${visKl(x.slut)}`),
+    );
     if (!v.hold)
       return samtidig.length
         ? `Allerede booket ${dag}: ${navne}. Vælg hold for at se, om I får et kamera.`
         : `Begge kameraer er ledige ${dag} i tidsrummet.`;
     const { plads, mister } = virkning(ny, bookinger, alleHold, fristDage);
-    const kontakt = (l: VeoBooking[]) => og(l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`));
+    const kontakt = (l: VeoBooking[]) =>
+      og(l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`));
     if (plads.venteliste)
       return `!Begge kameraer er optaget ${dag}. I kommer på venteliste som nr. ${plads.nr} efter ${kontakt(plads.foran)}.`;
     if (mister.length)
       return `!${v.hold} har fortrinsret og får et kamera ${dag}. På venteliste kommer ${kontakt(mister)}. Giv dem besked.`;
-    return samtidig.length ? `I får et kamera ${dag}. Samtidig: ${navne}.` : `Begge kameraer er ledige ${dag} i tidsrummet.`;
+    return samtidig.length
+      ? `I får et kamera ${dag}. Samtidig: ${navne}.`
+      : `Begge kameraer er ledige ${dag} i tidsrummet.`;
   }, [bookinger, v, ude, retId, kunLaes, alleHold, fristDage]);
 
   const advarsel = status.startsWith("!");
@@ -297,16 +369,22 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
   return (
     <>
       {kunneIkkeLaese && (
-        <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
-          Bookingerne kunne ikke hentes lige nu. Prøv at genindlæse siden om lidt.
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          Bookingerne kunne ikke hentes lige nu. Prøv at genindlæse siden om
+          lidt.
         </p>
       )}
 
       {!kunLaes && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-2xl text-sm leading-6 text-slate-600">
-            Klubben har to VEO-kameraer. Er begge optaget, afgør klubbens prioritering, hvem der får dem. Book senest{" "}
-            {fristDage} {fristDage === 1 ? "dag" : "dage"} før kampen for at bruge jeres fortrinsret.
+            Klubben har to VEO-kameraer. Er begge optaget, afgør klubbens
+            prioritering, hvem der får dem. Book senest {fristDage}{" "}
+            {fristDage === 1 ? "dag" : "dage"} før kampen for at bruge jeres
+            fortrinsret.
           </p>
           {!aaben && (
             <button
@@ -325,19 +403,34 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
 
       <div className="grid gap-5">
         {!kunLaes && aaben && (
-          <section ref={formRef} className="max-w-2xl scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <section
+            ref={formRef}
+            className="max-w-2xl scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+          >
             <h2 className="text-lg font-bold tracking-tight text-slate-950">
               {retId ? "Ret booking" : "Ny booking"}
             </h2>
 
-            <form onSubmit={gem} noValidate className="mt-4 grid grid-cols-2 gap-3">
+            <form
+              onSubmit={gem}
+              noValidate
+              className="mt-4 grid grid-cols-2 gap-3"
+            >
               <div>
                 <label htmlFor="hold" className={MAERKAT}>
                   Hold
                 </label>
-                <select id="hold" className={`${FELT} mt-1`} value={v.hold} onChange={(e) => saet("hold", e.target.value)}>
+                <select
+                  id="hold"
+                  className={`${FELT} mt-1`}
+                  value={v.hold}
+                  onChange={(e) => saet("hold", e.target.value)}
+                >
                   <option value="">Vælg hold</option>
-                  {(retId && v.hold && !bookbare.includes(v.hold) ? [...bookbare, v.hold] : bookbare).map((h) => (
+                  {(retId && v.hold && !bookbare.includes(v.hold)
+                    ? [...bookbare, v.hold]
+                    : bookbare
+                  ).map((h) => (
                     <option key={h}>{h}</option>
                   ))}
                 </select>
@@ -363,7 +456,9 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
                     <label
                       key={s}
                       className={`cursor-pointer py-2 text-center text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-red-700 ${
-                        v.sted === s ? "bg-red-700 text-white" : "bg-white text-slate-700 hover:bg-slate-50"
+                        v.sted === s
+                          ? "bg-red-700 text-white"
+                          : "bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       <input
@@ -410,14 +505,26 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
               {ude && (
                 <fieldset className="col-span-2 rounded-lg bg-slate-50 p-3">
                   <legend className="sr-only">Kamera reserveret</legend>
-                  <p className="text-sm font-semibold text-slate-800">Kamera reserveret</p>
+                  <p className="text-sm font-semibold text-slate-800">
+                    Kamera reserveret
+                  </p>
                   <p className="mt-0.5 text-xs leading-5 text-slate-600">
-                    Foreslået halvanden time før og efter kampen til transport. Ret tiderne, hvis turen er kortere eller
-                    længere.
+                    Foreslået halvanden time før og efter kampen til transport.
+                    Ret tiderne, hvis turen er kortere eller længere.
                   </p>
                   <div className="mt-2 grid grid-cols-2 gap-3">
-                    <TidVaelger id="fra" label="Fra" vaerdi={v.start} saet={(x) => saet("start", x)} />
-                    <TidVaelger id="til" label="Til" vaerdi={v.slut} saet={(x) => saet("slut", x)} />
+                    <TidVaelger
+                      id="fra"
+                      label="Fra"
+                      vaerdi={v.start}
+                      saet={(x) => saet("start", x)}
+                    />
+                    <TidVaelger
+                      id="til"
+                      label="Til"
+                      vaerdi={v.slut}
+                      saet={(x) => saet("slut", x)}
+                    />
                   </div>
                 </fieldset>
               )}
@@ -463,20 +570,27 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
                   placeholder={retId ? "Tom: den gemte mail beholdes" : ""}
                   onChange={(e) => saet("email", e.target.value)}
                 />
-                <p className="mt-1 text-xs text-slate-500">Til besked om venteliste. Vises ikke for andre.</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Til besked om venteliste. Vises ikke for andre.
+                </p>
               </div>
 
               <p
                 role="status"
                 className={`col-span-2 rounded-lg px-3 py-2 text-sm ${
-                  advarsel ? "bg-red-50 font-semibold text-red-900" : "bg-slate-50 text-slate-700"
+                  advarsel
+                    ? "bg-red-50 font-semibold text-red-900"
+                    : "bg-slate-50 text-slate-700"
                 }`}
               >
                 {advarsel ? status.slice(1) : status}
               </p>
 
               {fejl && (
-                <p role="alert" className="col-span-2 text-sm font-semibold text-red-700">
+                <p
+                  role="alert"
+                  className="col-span-2 text-sm font-semibold text-red-700"
+                >
                   {fejl}
                 </p>
               )}
@@ -487,9 +601,20 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
                   disabled={venter || kunneIkkeLaese}
                   className="rounded-lg bg-red-700 px-4 py-2.5 text-sm! font-bold! text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:opacity-60"
                 >
-                  {venter ? "Gemmer …" : retId ? "Gem ændring" : advarsel && status.includes("venteliste som") ? "Skriv på venteliste" : "Book tiden"}
+                  {venter
+                    ? "Gemmer …"
+                    : retId
+                      ? "Gem ændring"
+                      : advarsel && status.includes("venteliste som")
+                        ? "Skriv på venteliste"
+                        : "Book tiden"}
                 </button>
-                <button type="button" onClick={luk} disabled={venter} className={NAV}>
+                <button
+                  type="button"
+                  onClick={luk}
+                  disabled={venter}
+                  className={NAV}
+                >
                   Annullér
                 </button>
                 {retId && (
@@ -515,16 +640,31 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold tracking-tight text-slate-950">
-              Kalender <span className="font-semibold text-slate-500">· {ugeTitel(uge)}</span>
+              Kalender{" "}
+              <span className="font-semibold text-slate-500">
+                · {ugeTitel(uge)}
+              </span>
             </h2>
             <div className="flex items-center gap-2">
-              <button type="button" className={NAV} onClick={() => setUge(naboUge(uge, -1))}>
+              <button
+                type="button"
+                className={NAV}
+                onClick={() => setUge(naboUge(uge, -1))}
+              >
                 ← Forrige
               </button>
-              <button type="button" className={NAV} onClick={() => setUge(ugeNoegleForDato(iDag))}>
+              <button
+                type="button"
+                className={NAV}
+                onClick={() => setUge(ugeNoegleForDato(iDag))}
+              >
                 I dag
               </button>
-              <button type="button" className={NAV} onClick={() => setUge(naboUge(uge, 1))}>
+              <button
+                type="button"
+                className={NAV}
+                onClick={() => setUge(naboUge(uge, 1))}
+              >
                 Næste →
               </button>
             </div>
@@ -555,24 +695,81 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
 
       {!kunLaes && kampe.length > 0 && (
         <section className="mt-6">
-          <h2 className="text-lg font-bold tracking-tight text-slate-950">Kampe fra DBU uden VEO</h2>
+          <h2 className="text-lg font-bold tracking-tight text-slate-950">
+            Kampe fra DBU uden VEO
+          </h2>
           <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {kampe.slice(0, 12).map((k) => (
-              <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+              <li
+                key={k.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
+              >
                 <span className="w-40 shrink-0 text-slate-600">
                   {kortDag(k.dato)} kl. {visKl(k.kl)}
                 </span>
                 <span className="min-w-0 flex-1 text-slate-950">
-                  <span className="font-semibold">{k.hold}</span> mod {k.modstander} ({k.sted})
+                  <span className="font-semibold">{k.hold}</span> mod{" "}
+                  {k.modstander} ({k.sted})
                 </span>
-                <span className="text-xs font-semibold text-slate-500">Ikke booket</span>
-                <button type="button" onClick={() => vaelgKamp(k)} disabled={venter} className={NAV}>
+                <span className="text-xs font-semibold text-slate-500">
+                  Ikke booket
+                </span>
+                <button
+                  type="button"
+                  onClick={() => vaelgKamp(k)}
+                  disabled={venter}
+                  className={NAV}
+                >
                   Book
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fravaelg(k)}
+                  disabled={venter}
+                  className={NAV}
+                >
+                  Skal ikke bruge VEO
                 </button>
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {!kunLaes && fravalgte.length > 0 && (
+        <details className="mt-4 rounded-xl border border-slate-200 bg-white">
+          <summary className="cursor-pointer px-3 py-2 text-sm font-semibold text-slate-700">
+            Bruger ikke VEO ({fravalgte.length})
+          </summary>
+          <ul className="divide-y divide-slate-100 border-t border-slate-100">
+            {fravalgte.map((k) => (
+              <li
+                key={k.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
+              >
+                <span className="w-40 shrink-0 text-slate-600">
+                  {kortDag(k.dato)} kl. {visKl(k.kl)}
+                </span>
+                <span className="min-w-0 flex-1 text-slate-950">
+                  <span className="font-semibold">{k.hold}</span> mod{" "}
+                  {k.modstander} ({k.sted})
+                </span>
+                <span className="text-xs text-slate-500">
+                  Bruger ikke VEO
+                  {k.fravalgtAf ? ` · valgt af ${k.fravalgtAf}` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fortrydFravalg(k)}
+                  disabled={venter}
+                  className={NAV}
+                >
+                  Fortryd
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       <div className="mt-6">
@@ -624,17 +821,24 @@ function tjekFormular(v: Indtastning, iDag: string, ny: boolean): string {
   if (!v.modstander.trim()) return "Skriv modstanderen.";
   if (v.sted === "ude") {
     if (!v.kampStart || !v.kampSlut) return "Vælg kampstart og kampslut.";
-    if (v.kampStart >= v.kampSlut) return "Kampslut skal ligge efter kampstart.";
-    if (!v.start || v.start > v.kampStart) return "Kameraet skal være reserveret fra senest kampstart.";
-    if (!v.slut || v.slut < v.kampSlut) return "Kameraet skal være reserveret til mindst kampslut.";
+    if (v.kampStart >= v.kampSlut)
+      return "Kampslut skal ligge efter kampstart.";
+    if (!v.start || v.start > v.kampStart)
+      return "Kameraet skal være reserveret fra senest kampstart.";
+    if (!v.slut || v.slut < v.kampSlut)
+      return "Kameraet skal være reserveret til mindst kampslut.";
   } else {
     if (!v.start || !v.slut) return "Vælg start og slut.";
-    if (v.start >= v.slut) return "Sluttidspunktet skal ligge efter starttidspunktet.";
+    if (v.start >= v.slut)
+      return "Sluttidspunktet skal ligge efter starttidspunktet.";
   }
-  if (v.navn.trim().length < 2) return "Skriv dit navn, så de andre hold kan kontakte dig.";
+  if (v.navn.trim().length < 2)
+    return "Skriv dit navn, så de andre hold kan kontakte dig.";
   if (!normalTlf(v.mobil)) return "Skriv et mobilnummer med 8 cifre.";
-  if (ny && !normalEmail(v.email)) return "Skriv din mail, så du får besked, hvis I rykkes på venteliste.";
-  if (v.email.trim() && !normalEmail(v.email)) return "Mailadressen ser ikke rigtig ud.";
+  if (ny && !normalEmail(v.email))
+    return "Skriv din mail, så du får besked, hvis I rykkes på venteliste.";
+  if (v.email.trim() && !normalEmail(v.email))
+    return "Mailadressen ser ikke rigtig ud.";
   return "";
 }
 
@@ -654,7 +858,12 @@ function TidVaelger({
       <label htmlFor={id} className={MAERKAT}>
         {label}
       </label>
-      <select id={id} className={`${FELT} mt-1`} value={vaerdi} onChange={(e) => saet(e.target.value)}>
+      <select
+        id={id}
+        className={`${FELT} mt-1`}
+        value={vaerdi}
+        onChange={(e) => saet(e.target.value)}
+      >
         <option value="">Vælg</option>
         {TIDER.map((t) => (
           <option key={t} value={t}>
