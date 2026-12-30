@@ -72,7 +72,12 @@ export default function TraenerLogin({ traener }: Props) {
       <h2 className="text-sm font-bold text-slate-900">Log ind for at booke</h2>
       <p className="mt-1 text-sm leading-6 text-slate-600">
         Kun holdenes ansvarlige kan booke. Skriv din mail, så sender vi en kode. Du skal kun gøre
-        det én gang på denne enhed. Vi gemmer en cookie, så siden kan huske dig.
+        det én gang på denne enhed. Vi gemmer en cookie, så siden kan huske dig. Står du ikke på listen, så skriv
+        til{" "}
+        <a href="mailto:veo.booking@vejleboldklub.dk" className="font-semibold text-red-700 underline">
+          veo.booking@vejleboldklub.dk
+        </a>
+        .
       </p>
       {trin === "mail" ? (
         <form onSubmit={send} className="mt-2 flex flex-wrap items-center gap-2">

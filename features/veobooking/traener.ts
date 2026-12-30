@@ -65,7 +65,7 @@ export function maaRette(h: Hvem, hold: string): boolean {
 }
 
 export function ikkeDitHold(hold: string): string {
-  return `Kun holdets ansvarlige kan booke og rette for ${hold}. Er det dig, så log ind med din mail øverst på siden. Ellers kontakt klubbens VEO-ansvarlige.`;
+  return `Kun holdets ansvarlige kan booke og rette for ${hold}. Er det dig, så log ind med din mail øverst på siden. Ellers skriv til veo.booking@vejleboldklub.dk.`;
 }
 
 // Laver en kode, hvis mailen tilhører en ansvarlig. Returnerer null ellers, så
