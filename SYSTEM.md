@@ -223,7 +223,7 @@ Ruter, begge uden for adminlayoutet og kun indlejret bag Trænerlogin:
 Holdansvarlige (fra 30.12.2026, `supabase/veobooking-ansvarlige.sql`, `features/veobooking/traener.ts`):
 
 - I Admin > VEO-booking > Hold sættes en eller flere ansvarlige pr. hold (navn, mail, mobil, flere hold pr. person, tabellen `veo_ansvarlige`). Kun holdets ansvarlige kan booke, rette, slette og vælge "Skal ikke bruge VEO" på trænersiden. Et hold uden ansvarlig kan kun bookes fra Admin. Admin med adgang til VEO-booking kan alt.
-- Den ansvarlige logger ind på trænersiden med sin mail og en 6-cifret kode sendt på mail (`veo_koder`, kun hash, 15 min, højst 5 forsøg pr. kode og 5 koder pr. mail i timen, plus IP-grænsen). Svaret er det samme, uanset om mailen står på listen. Bagefter husker cookien `veo_traener` (HttpOnly, Secure, SameSite=Lax, 180 dage, kun hash i `veo_sessioner`) browseren. Iframen hentes fra admin.vejleboldklub.dk, altså samme site som www.vejleboldklub.dk, så cookien virker også i Safari.
+- Den ansvarlige logger ind på trænersiden med sin mail og en 6-cifret kode sendt på mail (`veo_koder`, kun hash, gælder 60 min, højst 5 forsøg pr. kode, 10 forkerte forsøg og 5 koder pr. mail i timen, plus IP-grænsen). Svaret er det samme, uanset om mailen står på listen. Bagefter husker cookien `veo_traener` (HttpOnly, Secure, SameSite=Lax, 180 dage, kun hash i `veo_sessioner`) browseren. Iframen hentes fra admin.vejleboldklub.dk, altså samme site som www.vejleboldklub.dk, så cookien virker også i Safari.
 - Reglen håndhæves på serveren i hver handling (`hvem()` og `maaRette()`), ikke kun ved at skjule knapper.
 - Mobilnumre på bookinger vises kun for indloggede ansvarlige og Admin.
 
