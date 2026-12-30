@@ -89,7 +89,8 @@ export default async function VeoBookingPage() {
           kunneIkkeLaese={!r.ok}
           mine={h.admin ? undefined : (t?.hold ?? [])}
           kontakt={t ? { navn: t.navn, mobil: t.mobil, email: t.email } : undefined}
-          login={h.admin && !t ? undefined : <TraenerLogin traener={t ? { navn: t.navn, hold: t.hold } : null} />}
+          // Login-boksen vises også for Admin, så Admin kan prøve trænernes login.
+          login={<TraenerLogin traener={t ? { navn: t.navn, hold: t.hold } : null} />}
         />
       </div>
     </main>
