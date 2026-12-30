@@ -34,7 +34,7 @@ export default function HoldListe({ start }: { start: HoldRaekke[] }) {
     if (!navn) return;
     if (hold.some((h) => h.navn.toLowerCase() === navn.toLowerCase()))
       return setBesked({ ok: false, tekst: `${navn} står allerede på listen.` });
-    opdater([...hold, { navn, kanBooke: true }]);
+    opdater([...hold, { navn, visKampe: false }]);
     setNyt("");
   };
 
@@ -44,18 +44,18 @@ export default function HoldListe({ start }: { start: HoldRaekke[] }) {
         {hold.map((h, i) => (
           <li key={h.navn} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">{i + 1}.</span>
-            <span className={`min-w-32 flex-1 text-sm font-semibold ${h.kanBooke ? "text-slate-950" : "text-slate-400"}`}>
+            <span className="min-w-32 flex-1 text-sm font-semibold text-slate-950">
               {h.navn}
             </span>
             <label className="flex items-center gap-1.5 text-sm text-slate-700">
               <input
                 type="checkbox"
-                checked={h.kanBooke}
+                checked={h.visKampe}
                 disabled={venter}
-                onChange={(e) => opdater(hold.map((x, j) => (j === i ? { ...x, kanBooke: e.target.checked } : x)))}
+                onChange={(e) => opdater(hold.map((x, j) => (j === i ? { ...x, visKampe: e.target.checked } : x)))}
                 className="h-4 w-4 accent-red-700"
               />
-              Kan booke
+              Vis kampe i kalender
             </label>
             <button type="button" className={KNAP} disabled={i === 0 || venter} onClick={() => flyt(i, -1)} aria-label={`Flyt ${h.navn} op`}>
               ↑

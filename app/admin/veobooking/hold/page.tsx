@@ -5,7 +5,7 @@ import { hentHoldListe } from "@/features/veobooking/data";
 import VeoFaner from "../faner";
 import HoldListe from "./hold-liste";
 
-// Holdene til VEO-kameraerne, deres fortrinsret, og om de kan booke.
+// Holdene til VEO-kameraerne, deres fortrinsret, og om deres kampe vises i kalenderen.
 //
 // Ruten er dækket af proxy.ts. Handlingen kontrollerer derudover selv sin
 // adgang, se actions.ts.
@@ -24,8 +24,8 @@ export default async function VeoHoldAdmin() {
         <Link href="/admin/veobooking/indstillinger" className="font-semibold text-red-700 underline underline-offset-2">
           Indstillinger
         </Link>
-        ). Fjern fluebenet ved &quot;Kan booke&quot;, så kan holdet ikke vælges, når der
-        bookes.
+        ). Alle hold på listen kan booke. Sæt flueben ved &quot;Vis kampe i kalender&quot; for de hold, der bruger VEO meget:
+        så står deres kampe fra DBU i kalenderen og kan bookes med ét klik.
       </p>
       <div className="mt-6">
         <HoldListe start={hold} />

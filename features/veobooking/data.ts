@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { STANDARD_FRIST_DAGE, STANDARD_HOLD, type Sted, type VeoBooking } from "./koe";
+import { STANDARD_FRIST_DAGE, STANDARD_HOLD, type KalenderKamp, type Sted, type VeoBooking } from "./koe";
 
 // Læsning af VEO-bookinger til de to sider.
 //
@@ -13,7 +13,7 @@ import { STANDARD_FRIST_DAGE, STANDARD_HOLD, type Sted, type VeoBooking } from "
 // (/veobooking/kalender), der deles på Facebook, får dem ikke: kolonnerne hentes
 // slet ikke fra databasen, så de kan heller ikke slippe ud i sidens data.
 
-const UDEN_KONTAKT = "id,hold,dato,sted,modstander,start_kl,slut_kl,kamp_start,kamp_slut,oprettet";
+const UDEN_KONTAKT = "id,hold,dato,sted,modstander,start_kl,slut_kl,kamp_start,kamp_slut,oprettet,kamp_id";
 const MED_KONTAKT = `${UDEN_KONTAKT},navn,mobil`;
 // Mailen bruges kun af serveren og vises kun i Admin, aldrig på trænersiden.
 const MED_EMAIL = `${MED_KONTAKT},email`;
@@ -29,6 +29,7 @@ type Raekke = {
   kamp_start: string | null;
   kamp_slut: string | null;
   oprettet: string;
+  kamp_id: string | null;
   navn?: string;
   mobil?: string;
   email?: string | null;
@@ -48,6 +49,7 @@ function tilBooking(r: Raekke, medKontakt: boolean, medEmail = false): VeoBookin
     kampStart: kort(r.kamp_start),
     kampSlut: kort(r.kamp_slut),
     oprettet: r.oprettet,
+    kampId: r.kamp_id ?? null,
   };
   if (medKontakt) {
     b.navn = r.navn ?? "";
@@ -118,45 +120,112 @@ export async function hentDage(datoer: string[]): Promise<Map<string, VeoBooking
   }
 }
 
-// Antal dage før kampdagen, hvor fortrinsretten holder op. Sættes i Admin.
-export async function hentFristDage(): Promise<number> {
+export type Indstillinger = {
+  fristDage: number;
+  svarTil: string | null;
+  kampeHentet: string | null;
+  kampeStatus: string | null;
+  kalenderLink: string | null;
+};
+
+// VEO-bookingens indstillinger fra Admin. Kan de ikke læses, bruges standarden.
+export async function hentIndstillinger(): Promise<Indstillinger> {
+  const standard: Indstillinger = {
+    fristDage: STANDARD_FRIST_DAGE,
+    svarTil: null,
+    kampeHentet: null,
+    kampeStatus: null,
+    kalenderLink: null,
+  };
   try {
     const { data, error } = await supabaseAdmin
       .from("veo_indstillinger")
-      .select("frist_dage")
+      .select("frist_dage,svar_til,kampe_hentet,kampe_status,kalender_link")
       .eq("id", 1)
       .maybeSingle();
     if (error) {
-      console.error(`Kunne ikke hente VEO-frist: ${error.message}`);
-      return STANDARD_FRIST_DAGE;
+      console.error(`Kunne ikke hente VEO-indstillinger: ${error.message}`);
+      return standard;
     }
-    const n = (data as { frist_dage: number } | null)?.frist_dage;
-    return typeof n === "number" ? n : STANDARD_FRIST_DAGE;
+    const d = data as {
+      frist_dage: number;
+      svar_til: string | null;
+      kampe_hentet: string | null;
+      kampe_status: string | null;
+      kalender_link: string | null;
+    } | null;
+    if (!d) return standard;
+    return {
+      fristDage: typeof d.frist_dage === "number" ? d.frist_dage : STANDARD_FRIST_DAGE,
+      svarTil: d.svar_til || null,
+      kampeHentet: d.kampe_hentet,
+      kampeStatus: d.kampe_status,
+      kalenderLink: d.kalender_link || null,
+    };
   } catch (e) {
-    console.error(`Kunne ikke hente VEO-frist: ${e instanceof Error ? e.message : String(e)}`);
-    return STANDARD_FRIST_DAGE;
+    console.error(`Kunne ikke hente VEO-indstillinger: ${e instanceof Error ? e.message : String(e)}`);
+    return standard;
   }
 }
 
-export type HoldRaekke = { navn: string; kanBooke: boolean };
+// Antal dage før kampdagen, hvor fortrinsretten holder op. Sættes i Admin.
+export async function hentFristDage(): Promise<number> {
+  return (await hentIndstillinger()).fristDage;
+}
 
-// Holdene i fortrinsrækkefølge, som de er sat i Admin, og om de kan booke. Kan
+// Kampe fra DBU for de hold, der har "Vis kampe i kalender", som ikke er
+// booket endnu og har et klokkeslæt. Vises i kalenderen, så de kan bookes med
+// ét klik.
+export async function hentUbookedeKampe(fra: string, hold: readonly string[]): Promise<KalenderKamp[]> {
+  if (!hold.length) return [];
+  try {
+    const [{ data: kampe, error }, { data: bookede, error: fejl2 }] = await Promise.all([
+      supabaseAdmin
+        .from("veo_kampe")
+        .select("id,kampnr,hold,dato,kl,sted,modstander,spillested")
+        .is("forsvundet", null)
+        .not("kl", "is", null)
+        .gte("dato", fra)
+        .in("hold", [...hold])
+        .order("dato")
+        .order("kl")
+        .limit(500),
+      supabaseAdmin.from("veo_bookinger").select("kamp_id").is("slettet", null).not("kamp_id", "is", null).gte("dato", fra),
+    ]);
+    if (error || fejl2) {
+      console.error(`Kunne ikke hente VEO-kampe: ${(error ?? fejl2)?.message}`);
+      return [];
+    }
+    const taget = new Set(((bookede ?? []) as { kamp_id: string }[]).map((b) => b.kamp_id));
+    return ((kampe ?? []) as (Omit<KalenderKamp, "kl"> & { kl: string })[])
+      .filter((k) => !taget.has(k.id))
+      .map((k) => ({ ...k, kl: k.kl.slice(0, 5) }));
+  } catch (e) {
+    console.error(`Kunne ikke hente VEO-kampe: ${e instanceof Error ? e.message : String(e)}`);
+    return [];
+  }
+}
+
+export type HoldRaekke = { navn: string; visKampe: boolean };
+
+// Holdene i fortrinsrækkefølge, som de er sat i Admin, og om deres kampe fra
+// DBU vises i kalenderen. Kan
 // tabellen ikke læses, eller er den tom, bruges standardlisten, så
 // bookingsiden stadig virker.
 export async function hentHoldListe(): Promise<HoldRaekke[]> {
-  const standard = () => STANDARD_HOLD.map((navn) => ({ navn, kanBooke: true }));
+  const standard = () => STANDARD_HOLD.map((navn) => ({ navn, visKampe: false }));
   try {
     const { data, error } = await supabaseAdmin
       .from("veo_hold")
-      .select("navn,kan_booke")
+      .select("navn,vis_kampe")
       .order("raekkefoelge");
     if (error) {
       console.error(`Kunne ikke hente VEO-hold: ${error.message}`);
       return standard();
     }
-    const l = ((data ?? []) as { navn: string; kan_booke: boolean | null }[]).map((r) => ({
+    const l = ((data ?? []) as { navn: string; vis_kampe: boolean | null }[]).map((r) => ({
       navn: r.navn,
-      kanBooke: r.kan_booke !== false,
+      visKampe: r.vis_kampe === true,
     }));
     return l.length ? l : standard();
   } catch (e) {
@@ -165,8 +234,13 @@ export async function hentHoldListe(): Promise<HoldRaekke[]> {
   }
 }
 
-// Alle hold i fortrinsrækkefølge, og dem, der kan vælges, når der bookes.
-export async function hentHold(): Promise<{ alle: string[]; bookbare: string[] }> {
+// Alle hold i fortrinsrækkefølge, og dem, hvis kampe vises i kalenderen.
+export async function hentHold(): Promise<{ alle: string[]; bookbare: string[]; visKampe: string[] }> {
   const l = await hentHoldListe();
-  return { alle: l.map((h) => h.navn), bookbare: l.filter((h) => h.kanBooke).map((h) => h.navn) };
+  return {
+    alle: l.map((h) => h.navn),
+    // Alle hold på listen kan booke. Feltet er bevaret, så siderne ikke skal ændres.
+    bookbare: l.map((h) => h.navn),
+    visKampe: l.filter((h) => h.visKampe).map((h) => h.navn),
+  };
 }

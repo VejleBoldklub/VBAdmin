@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentFristDage, hentHold, hentVeoBookinger } from "@/features/veobooking/data";
+import {
+  hentFristDage,
+  hentHold,
+  hentUbookedeKampe,
+  hentVeoBookinger,
+} from "@/features/veobooking/data";
 import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
 import KunTraenerlogin from "@/components/veobooking/kun-traenerlogin";
 import VeoSide from "@/components/veobooking/veo-side";
@@ -40,14 +45,33 @@ export default async function VeoBookingPage() {
   const [hold, fristDage] = await Promise.all([hentHold(), hentFristDage()]);
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
 
+  const kampe = await hentUbookedeKampe(iDag, hold.visKampe);
+
   return (
     <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
       <div className="mx-auto w-full max-w-6xl">
         <div className="mb-4 flex items-center gap-3">
-          <Image src="/veo-logo.png" alt="VEO" width={800} height={260} priority className="h-7 w-auto sm:h-8" />
-          <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et VEO-kamera</h1>
+          <Image
+            src="/veo-logo.png"
+            alt="VEO"
+            width={800}
+            height={260}
+            priority
+            className="h-7 w-auto sm:h-8"
+          />
+          <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+            Book et VEO-kamera
+          </h1>
         </div>
-        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold.alle} bookbare={hold.bookbare} fristDage={fristDage} kunneIkkeLaese={!r.ok} />
+        <VeoSide
+          bookinger={r.ok ? r.bookinger : []}
+          iDag={iDag}
+          hold={hold.alle}
+          bookbare={hold.bookbare}
+          fristDage={fristDage}
+          kampe={kampe}
+          kunneIkkeLaese={!r.ok}
+        />
       </div>
     </main>
   );

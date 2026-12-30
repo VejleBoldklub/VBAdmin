@@ -1,6 +1,6 @@
 "use client";
 
-import { pladser, minutter, visKl, type VeoBooking } from "@/features/veobooking/koe";
+import { pladser, minutter, visKl, type KalenderKamp, type VeoBooking } from "@/features/veobooking/koe";
 import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
 
 // Ugens syv dage med kameraerne som spor. Fyldte bjælker har et kamera, stiplede
@@ -15,6 +15,9 @@ type Props = {
   // Udeladt i den offentlige kalender: så er bjælkerne ikke til at trykke på.
   vaelgBooking?: (b: VeoBooking) => void;
   vaelgDag?: (dato: string) => void;
+  // Kampe fra DBU, der ikke er booket. Et tryk fylder formularen ud.
+  kampe?: KalenderKamp[];
+  vaelgKamp?: (k: KalenderKamp) => void;
 };
 
 function beskrivelse(b: VeoBooking, venteliste: number | null): string {
@@ -28,7 +31,7 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
   return `${b.hold} mod ${b.modstander} (${b.sted}), ${kamera}kl. ${visKl(b.start)}–${visKl(b.slut)}${kamp}, ${status}${kontakt}`;
 }
 
-export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vaelgBooking, vaelgDag }: Props) {
+export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vaelgBooking, vaelgDag, kampe = [], vaelgKamp }: Props) {
   const iUgen = bookinger.filter((b) => datoer.includes(b.dato));
   const lo = Math.min(8 * 60, ...iUgen.map((b) => Math.floor(minutter(b.start) / 60) * 60));
   const hi = Math.max(22 * 60, ...iUgen.map((b) => Math.ceil(minutter(b.slut) / 60) * 60));
@@ -156,6 +159,23 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vael
                   </div>
                 );
               })}
+              {vaelgKamp &&
+                kampe
+                  .filter((k) => k.dato === dato)
+                  .map((k) => (
+                    <button
+                      key={k.id}
+                      type="button"
+                      onClick={() => vaelgKamp(k)}
+                      title={`${k.hold} mod ${k.modstander}, ${k.sted}, kl. ${visKl(k.kl)}. ${k.spillested}`}
+                      className="flex h-7 items-center gap-1.5 truncate rounded border border-dashed border-slate-300 bg-white px-1.5 text-left text-[11px] text-slate-600 hover:border-red-700 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                    >
+                      <span className="font-bold text-red-700">+ Book</span>
+                      <span className="truncate">
+                        {visKl(k.kl)} {k.hold} – {k.modstander} ({k.sted})
+                      </span>
+                    </button>
+                  ))}
             </div>
           </div>
         );
@@ -174,7 +194,12 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vael
           <span className="h-3 w-3 rounded-sm border-2 border-dashed border-red-700 bg-white" />
           Venteliste, intet kamera endnu
         </span>
-        <span>De to grå spor hver dag er de to kameraer.</span>
+        {vaelgKamp && kampe.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm border border-dashed border-slate-400 bg-white" />
+            Kamp fra DBU, ikke booket
+          </span>
+        )}
       </div>
     </div>
   );

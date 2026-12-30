@@ -1,6 +1,6 @@
 import { FOERSTE, GAMLE_NAVNE, klokke, KVARTER, SIDSTE } from "@/features/veobooking/koe";
 
-// Delt mellem formularen og kampprogrammet.
+// Delt af VEO-siderne.
 
 export const FELT =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm focus:border-red-700 focus:outline-none focus:ring-1 focus:ring-red-700 disabled:bg-slate-50 disabled:text-slate-400";

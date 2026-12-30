@@ -7,7 +7,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabasePublic } from "@/lib/supabase-public";
 import { ipHash } from "@/features/lokalebooking/ip";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentDag, hentDage, hentFristDage, hentHold } from "./data";
+import { hentDag, hentDage, hentFristDage, hentHold, hentIndstillinger } from "./data";
 import { mailOmAendringer } from "./mail";
 import { maaSeTraenerside } from "./kun-traenerlogin";
 import {
@@ -55,6 +55,8 @@ export type Indtastning = {
   navn: string;
   mobil: string;
   email: string;
+  // DBU's kamp, når bookingen er lavet fra en kamp i kalenderen.
+  kampId?: string;
 };
 
 export type Svar = { ok: true; besked: string } | { ok: false; fejl: string };
@@ -89,6 +91,7 @@ type Raekke = {
   mobil: string;
   // Udeladt ved en rettelse uden ny mail: så beholdes den gamle.
   email?: string;
+  kamp_id?: string;
 };
 
 // Kontrollerer en indtastning og laver den om til en databaserække, eller
@@ -107,6 +110,8 @@ function kontroller(raa: unknown, nyBooking: boolean, bookbare: readonly string[
   const mobil = normalTlf(tekst(i.mobil, 30));
   const emailRaa = tekst(i.email, 120);
   const email = normalEmail(emailRaa);
+  const kampId = tekst(i.kampId, 40);
+  if (kampId && !/^\d+_\d+$/.test(kampId)) return "Kampen kunne ikke findes. Genindlæs siden.";
 
   if (!erHold(hold, bookbare)) return "Vælg et hold.";
   if (!/^\d{4}-\d\d-\d\d$/.test(dato) || Number.isNaN(Date.parse(`${dato}T00:00:00Z`)))
@@ -141,11 +146,29 @@ function kontroller(raa: unknown, nyBooking: boolean, bookbare: readonly string[
     navn,
     mobil,
     ...(email ? { email } : {}),
+    ...(kampId ? { kamp_id: kampId } : {}),
   };
 }
 
+// En booking fra en DBU-kamp skal passe til kampen: samme hold og dato.
+async function tjekKamp(r: Raekke): Promise<string | null> {
+  if (!r.kamp_id) return null;
+  const { data } = await supabaseAdmin
+    .from("veo_kampe")
+    .select("hold,dato")
+    .eq("id", r.kamp_id)
+    .maybeSingle();
+  const k = data as { hold: string; dato: string } | null;
+  if (!k) return "Kampen kunne ikke findes. Genindlæs siden.";
+  if (k.hold !== r.hold || k.dato !== r.dato)
+    return "Hold eller dato passer ikke med kampen fra DBU. Tryk Annullér, og vælg kampen igen.";
+  return null;
+}
+
+const ALLEREDE = "Kampen er allerede booket. Genindlæs siden.";
+
 // Egen spand i forsøgstællingen, adskilt fra lokalebookingens, så trænere, der
-// lægger et helt kampprogram ind, ikke spærrer for lokalebooking fra samme net.
+// booker mange kampe, ikke spærrer for lokalebooking fra samme net.
 async function maaFortsaette(): Promise<boolean | null> {
   try {
     const hash = createHash("sha256").update(`veo:${await ipHash()}`).digest("hex");
@@ -228,7 +251,8 @@ function mailBagefter(
   after(async () => {
     try {
       const efter = await hentDage([...foer.keys()]);
-      if (efter) await mailOmAendringer(foer, efter, egne, alleHold, fristDage);
+      const { svarTil } = await hentIndstillinger();
+      if (efter) await mailOmAendringer(foer, efter, egne, alleHold, fristDage, svarTil);
     } catch (e) {
       console.error(`VEO-mails kunne ikke sendes: ${e instanceof Error ? e.message : String(e)}`);
     }
@@ -254,6 +278,9 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
   const stop = await spaerret();
   if (stop) return stop;
 
+  const kampFejl = await tjekKamp(r);
+  if (kampFejl) return { ok: false, fejl: kampFejl };
+
   if (rettelse) {
     const gammel = await hentGammel(id);
     const foer = await foerAendring(gammel ? [gammel.dato, r.dato] : [r.dato]);
@@ -267,6 +294,7 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
       .is("slettet", null)
       .select("id");
     if (error) {
+      if (error.code === "23505") return { ok: false, fejl: ALLEREDE };
       console.error(`Kunne ikke rette VEO-booking ${id}: ${error.message}`);
       return { ok: false, fejl: GENERISK };
     }
@@ -279,6 +307,7 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
 
   const foer = await foerAendring([r.dato]);
   const { data, error } = await supabaseAdmin.from("veo_bookinger").insert(r).select("id").single();
+  if (error?.code === "23505") return { ok: false, fejl: ALLEREDE };
   if (error || !data) {
     console.error(`Kunne ikke oprette VEO-booking: ${error?.message}`);
     return { ok: false, fejl: GENERISK };
@@ -286,40 +315,6 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
   opdaterSider();
   mailBagefter(foer, new Set([data.id as string]), alleHold, fristDage);
   return { ok: true, besked: await resultatTekst(data.id as string, r, false, alleHold, fristDage) };
-}
-
-// Et helt kampprogram på én gang. Hver kamp kontrolleres for sig, og de gyldige
-// gemmes i én forespørgsel.
-export async function importerVeoKampe(kampe: unknown): Promise<Svar> {
-  if (!Array.isArray(kampe) || kampe.length === 0) return { ok: false, fejl: "Vælg mindst én kamp." };
-  if (kampe.length > 60) return { ok: false, fejl: "Højst 60 kampe ad gangen." };
-
-  const [{ alle: alleHold, bookbare }, fristDage] = await Promise.all([hentHold(), hentFristDage()]);
-  const raekker: Raekke[] = [];
-  for (const k of kampe) {
-    const r = kontroller(k, true, bookbare);
-    if (typeof r === "string") {
-      const navn = tekst((k as Record<string, unknown>)?.modstander, 60);
-      return { ok: false, fejl: `${navn ? navn + ": " : ""}${r} Intet er booket.` };
-    }
-    raekker.push(r);
-  }
-
-  const stop = await spaerret();
-  if (stop) return stop;
-
-  const foer = await foerAendring(raekker.map((r) => r.dato));
-  const { data, error } = await supabaseAdmin.from("veo_bookinger").insert(raekker).select("id");
-  if (error) {
-    console.error(`Kunne ikke importere VEO-kampe: ${error.message}`);
-    return { ok: false, fejl: GENERISK };
-  }
-  opdaterSider();
-  mailBagefter(foer, new Set(((data ?? []) as { id: string }[]).map((x) => x.id)), alleHold, fristDage);
-  return {
-    ok: true,
-    besked: `${raekker.length} ${raekker.length === 1 ? "kamp" : "kampe"} booket for ${raekker[0].hold}.`,
-  };
 }
 
 export async function sletVeoBooking(id: unknown): Promise<Svar> {
