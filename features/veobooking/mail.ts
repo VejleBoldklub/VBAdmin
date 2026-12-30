@@ -1,6 +1,7 @@
 import "server-only";
 import { sendMail } from "@/features/lokalebooking/mail";
 import { pladser, visKl, visTlf, type Plads, type VeoBooking } from "./koe";
+import { hentAnsvarlige } from "./traener";
 
 // Mails til de hold, en ændring rykker på eller af ventelisten.
 //
@@ -61,11 +62,7 @@ function kamera(b: VeoBooking): Indhold {
   };
 }
 
-// Svaradressen sættes i Admin under Indstillinger. Uden den går svar til
-// afsenderen (booking@), som ikke læses af den VEO-ansvarlige.
-export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | null): Promise<void> {
-  if (!b.email) return;
-  const hilsen = `Hej ${b.navn || b.hold}`;
+function byg(hilsen: string, i: Indhold): { html: string; tekst: string } {
   const slut = "Se kalenderen under Trænerlogin på vejleboldklub.dk.";
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:${MOERK}">
 <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px">
@@ -76,8 +73,31 @@ ${i.linjer.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5"
 <p style="margin:16px 0 0;font-size:13px;color:${GRAA}">${esc(slut)}</p>
 </div></body></html>`;
   const tekst = [hilsen, "", ...i.linjer.flatMap((l) => [l, ""]), slut].join("\n");
+  return { html, tekst };
+}
+
+// Svaradressen sættes i Admin under Indstillinger. Uden den går svar til
+// afsenderen (booking@), som ikke læses af den VEO-ansvarlige.
+export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | null): Promise<void> {
+  if (!b.email) return;
+  const { html, tekst } = byg(`Hej ${b.navn || b.hold}`, i);
   const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil });
   if (!r.ok) console.error(`VEO-mail til booking ${b.id} kunne ikke sendes: ${r.grund}`);
+}
+
+// Konflikter og fejl, som en person skal se på: til VEO-adressen (svaradressen
+// fra Indstillinger, veo.booking@) og holdets ansvarlige. Uden hold kun til
+// VEO-adressen.
+export async function mailVeoAnsvarlige(hold: string | null, i: Indhold, svarTil: string | null): Promise<void> {
+  const ansvarlige = hold ? (await hentAnsvarlige()).filter((a) => a.hold.includes(hold)).map((a) => a.email) : [];
+  const til = [...new Set([...(svarTil ? [svarTil.toLowerCase()] : []), ...ansvarlige.map((e) => e.toLowerCase())])];
+  const { html, tekst } = byg(hold ? `Hej ansvarlige for ${hold}` : "Hej", i);
+  await Promise.allSettled(
+    til.map(async (t) => {
+      const r = await sendMail({ til: t, emne: i.emne, html, tekst, fraNavn: FRA, svarTil });
+      if (!r.ok) console.error(`VEO-mail om konflikt kunne ikke sendes: ${r.grund}`);
+    }),
+  );
 }
 
 // Sender mails til dem, der skiftede mellem kamera og venteliste. `egne` er de

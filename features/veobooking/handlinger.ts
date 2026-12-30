@@ -123,7 +123,7 @@ function kontroller(
   const emailRaa = tekst(i.email, 120);
   const email = normalEmail(emailRaa);
   const kampId = tekst(i.kampId, 40);
-  if (kampId && !/^(\d+_\d+|m-[0-9a-f-]{36})$/.test(kampId))
+  if (kampId && !/^(\d+_\d+|m-[0-9a-f-]{36}|bb-\d+)$/.test(kampId))
     return "Kampen kunne ikke findes. Genindlæs siden.";
 
   if (!erHold(hold, bookbare)) return "Vælg et hold.";
