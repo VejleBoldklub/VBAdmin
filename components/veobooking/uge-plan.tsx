@@ -11,6 +11,7 @@ type Props = {
   bookinger: VeoBooking[];
   iDag: string;
   hold: readonly string[];
+  fristDage: number;
   // Udeladt i den offentlige kalender: så er bjælkerne ikke til at trykke på.
   vaelgBooking?: (b: VeoBooking) => void;
   vaelgDag?: (dato: string) => void;
@@ -27,7 +28,7 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
   return `${b.hold} mod ${b.modstander} (${b.sted}), ${kamera}kl. ${visKl(b.start)}–${visKl(b.slut)}${kamp}, ${status}${kontakt}`;
 }
 
-export default function UgePlan({ datoer, bookinger, iDag, hold, vaelgBooking, vaelgDag }: Props) {
+export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vaelgBooking, vaelgDag }: Props) {
   const iUgen = bookinger.filter((b) => datoer.includes(b.dato));
   const lo = Math.min(8 * 60, ...iUgen.map((b) => Math.floor(minutter(b.start) / 60) * 60));
   const hi = Math.max(22 * 60, ...iUgen.map((b) => Math.ceil(minutter(b.slut) / 60) * 60));
@@ -55,7 +56,7 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, vaelgBooking, v
 
       {datoer.map((dato) => {
         const dag = iUgen.filter((b) => b.dato === dato).sort((a, b) => (a.start < b.start ? -1 : 1));
-        const st = pladser(dag, hold);
+        const st = pladser(dag, hold, fristDage);
         const spor: VeoBooking[][] = [[], []];
         const koe: VeoBooking[][] = [];
         for (const b of dag) {

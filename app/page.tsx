@@ -63,7 +63,7 @@ const modules: Modulkort[] = [
   },
   {
     title: "VEO-booking",
-    description: "Holdene og deres fortrinsret til klubbens to VEO-kameraer.",
+    description: "Kalender over klubbens to VEO-kameraer, holdenes fortrinsret og frist.",
     status: "Aktiv",
     href: "/admin/veobooking",
     index: 6,

@@ -7,6 +7,7 @@ type Props = {
   bookinger: VeoBooking[];
   iDag: string;
   hold: readonly string[];
+  fristDage: number;
   ret?: (b: VeoBooking) => void;
   slet?: (b: VeoBooking) => void;
   optaget?: boolean;
@@ -33,7 +34,7 @@ function kontakter(l: VeoBooking[], medKontakt: boolean): string {
 const KNAP =
   "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50";
 
-export default function BookingListe({ bookinger, iDag, hold: alleHold, ret, slet, optaget }: Props) {
+export default function BookingListe({ bookinger, iDag, hold: alleHold, fristDage, ret, slet, optaget }: Props) {
   const [hold, setHold] = useState("");
   const [tidligere, setTidligere] = useState(false);
 
@@ -81,7 +82,7 @@ export default function BookingListe({ bookinger, iDag, hold: alleHold, ret, sle
       ) : (
         datoer.map((dato) => {
           const dag = bookinger.filter((b) => b.dato === dato);
-          const st = pladser(dag, alleHold);
+          const st = pladser(dag, alleHold, fristDage);
           return (
             <div key={dato} className="mt-5">
               <h3 className="text-sm font-bold text-slate-950">{langDato(dato)}</h3>
@@ -115,6 +116,18 @@ export default function BookingListe({ bookinger, iDag, hold: alleHold, ret, sle
                               <a href={`tel:${b.mobil}`} className="underline-offset-2 hover:underline">
                                 {visTlf(b.mobil)}
                               </a>
+                              {b.email !== undefined && (
+                                <>
+                                  {", "}
+                                  {b.email ? (
+                                    <a href={`mailto:${b.email}`} className="underline-offset-2 hover:underline">
+                                      {b.email}
+                                    </a>
+                                  ) : (
+                                    "ingen mail"
+                                  )}
+                                </>
+                              )}
                             </span>
                           )}
                           {p?.venteliste ? (

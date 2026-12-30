@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
+import { hentFristDage, hentHold, hentVeoBookinger } from "@/features/veobooking/data";
 import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
 import KunTraenerlogin from "@/components/veobooking/kun-traenerlogin";
 import VeoSide from "@/components/veobooking/veo-side";
@@ -24,7 +24,7 @@ export default async function VeoKalenderPage() {
   if (!(await maaSeTraenerside())) return <KunTraenerlogin />;
 
   const iDag = danskTid(new Date()).dato;
-  const hold = await hentHold();
+  const [hold, fristDage] = await Promise.all([hentHold(), hentFristDage()]);
   const r = await hentVeoBookinger(iDag, false);
 
   return (
@@ -38,7 +38,7 @@ export default async function VeoKalenderPage() {
         <p className="mb-5 mt-1.5 text-sm leading-6 text-slate-600">
           Kampe, som klubbens hold har booket et af de to VEO-kameraer til.
         </p>
-        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold} kunLaes kunneIkkeLaese={!r.ok} />
+        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold.alle} bookbare={hold.bookbare} fristDage={fristDage} kunLaes kunneIkkeLaese={!r.ok} />
       </div>
     </main>
   );

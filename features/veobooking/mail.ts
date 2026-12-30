@@ -1,0 +1,99 @@
+import "server-only";
+import { sendMail } from "@/features/lokalebooking/mail";
+import { pladser, visKl, visTlf, type Plads, type VeoBooking } from "./koe";
+
+// Mails til de hold, en ændring rykker på eller af ventelisten.
+//
+// Efter hver oprettelse, rettelse, sletning og import sammenlignes køen på de
+// berørte datoer før og efter. Hver bestiller, hvis booking skiftede mellem
+// kamera og venteliste, får en mail. Den, der selv lavede ændringen, får ingen:
+// vedkommende ser resultatet på skærmen.
+//
+// En mail, der ikke kan sendes, logges og vælter ikke bookingen.
+
+const ROED = "#b91c1c";
+const MOERK = "#0f172a";
+const GRAA = "#475569";
+const FRA = "VEO-booking Vejle Boldklub";
+
+function esc(t: string): string {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function langDato(dato: string): string {
+  return new Intl.DateTimeFormat("da-DK", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${dato}T00:00:00Z`));
+}
+
+function kontakt(l: VeoBooking[]): string {
+  return l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`).join(" og ");
+}
+
+type Indhold = { emne: string; overskrift: string; linjer: string[] };
+
+function venteliste(b: VeoBooking, p: Extract<Plads, { venteliste: true }>): Indhold {
+  return {
+    emne: `VEO: ${b.hold} mod ${b.modstander} er rykket på venteliste`,
+    overskrift: "I er rykket på venteliste",
+    linjer: [
+      `Begge VEO-kameraer er nu optaget, når ${b.hold} spiller mod ${b.modstander} ${langDato(b.dato)} kl. ${visKl(b.start)}–${visKl(b.slut)}. Jeres booking står som nr. ${p.nr} på ventelisten.`,
+      `Kameraerne er booket af ${kontakt(p.foran)}. Et hold højere på klubbens prioriteringsliste går forrest, når det booker i god tid.`,
+      "Bliver et kamera ledigt, rykker I op igen, og så får I en mail.",
+    ],
+  };
+}
+
+function kamera(b: VeoBooking): Indhold {
+  return {
+    emne: `VEO: ${b.hold} mod ${b.modstander} har fået et kamera`,
+    overskrift: "I har fået et VEO-kamera",
+    linjer: [
+      `Et kamera er blevet ledigt, så ${b.hold} har nu et VEO-kamera til kampen mod ${b.modstander} ${langDato(b.dato)} kl. ${visKl(b.start)}–${visKl(b.slut)}.`,
+    ],
+  };
+}
+
+async function send(b: VeoBooking, i: Indhold): Promise<void> {
+  if (!b.email) return;
+  const hilsen = `Hej ${b.navn || b.hold}`;
+  const slut = "Se kalenderen under Trænerlogin på vejleboldklub.dk.";
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:${MOERK}">
+<div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px">
+<p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:.15em;text-transform:uppercase;color:${ROED}">VEO-booking · Vejle Boldklub</p>
+<h1 style="margin:8px 0 16px;font-size:20px">${esc(i.overskrift)}</h1>
+<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${esc(hilsen)}</p>
+${i.linjer.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5">${esc(l)}</p>`).join("\n")}
+<p style="margin:16px 0 0;font-size:13px;color:${GRAA}">${esc(slut)}</p>
+</div></body></html>`;
+  const tekst = [hilsen, "", ...i.linjer.flatMap((l) => [l, ""]), slut].join("\n");
+  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA });
+  if (!r.ok) console.error(`VEO-mail til booking ${b.id} kunne ikke sendes: ${r.grund}`);
+}
+
+// Sender mails til dem, der skiftede mellem kamera og venteliste. `egne` er de
+// bookinger, ændringen gjaldt; de får ingen mail.
+export async function mailOmAendringer(
+  foer: Map<string, VeoBooking[]>,
+  efter: Map<string, VeoBooking[]>,
+  egne: Set<string>,
+  hold: readonly string[],
+  fristDage: number
+): Promise<void> {
+  const opgaver: Promise<void>[] = [];
+  for (const [dato, nu] of efter) {
+    const p0 = pladser(foer.get(dato) ?? [], hold, fristDage);
+    const p1 = pladser(nu, hold, fristDage);
+    for (const b of nu) {
+      if (egne.has(b.id)) continue;
+      const a = p0.get(b.id);
+      const n = p1.get(b.id);
+      if (!a || !n || a.venteliste === n.venteliste) continue;
+      opgaver.push(send(b, n.venteliste ? venteliste(b, n) : kamera(b)));
+    }
+  }
+  await Promise.allSettled(opgaver);
+}

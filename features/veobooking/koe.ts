@@ -10,7 +10,33 @@
 // kommer bagerst i køen.
 //
 // Listen her bruges kun, hvis tabellen ikke kan læses, så siden stadig virker.
-export const STANDARD_HOLD: readonly string[] = ["C-Liga", "Kvindeserien", "U17", "U15", "U14", "U13", "U12"];
+export const STANDARD_HOLD: readonly string[] = [
+  "C-Ligaen Kvinder",
+  "Serie 1 Kvinder",
+  "U17 Piger",
+  "U15 Piger",
+  "U14 Piger",
+  "U13 Piger",
+  "U12 Piger",
+  "U11 Piger",
+  "U10 Piger",
+  "U9 Piger",
+  "U8 Piger",
+  "U7 Piger",
+  "U6 Piger",
+];
+
+// Holdenes gamle navne (før 30. december 2026). Bruges til et hold, som en
+// browser har husket fra før omdøbningen.
+export const GAMLE_NAVNE: Record<string, string> = {
+  "C-Liga": "C-Ligaen Kvinder",
+  Kvindeserien: "Serie 1 Kvinder",
+  U17: "U17 Piger",
+  U15: "U15 Piger",
+  U14: "U14 Piger",
+  U13: "U13 Piger",
+  U12: "U12 Piger",
+};
 
 export function erHold(v: unknown, hold: readonly string[]): v is string {
   return typeof v === "string" && hold.includes(v);
@@ -44,6 +70,8 @@ export type VeoBooking = {
   // Kun på trænersiden. Den offentlige kalender henter dem slet ikke.
   navn?: string;
   mobil?: string;
+  // Kun på serveren, til mails. Sendes aldrig til browseren.
+  email?: string;
 };
 
 export function minutter(kl: string): number {
@@ -68,6 +96,12 @@ export function klampet(m: number): string {
 export function normalTlf(v: string): string {
   const d = v.replace(/[^\d+]/g, "").replace(/^(\+|00)45(?=\d{8}$)/, "");
   return /^\d{8}$|^\+\d{8,15}$/.test(d) ? d : "";
+}
+
+// En mailadresse, som den gemmes, eller "" hvis den ikke er gyldig.
+export function normalEmail(v: string): string {
+  const e = v.trim().toLowerCase();
+  return e.length <= 120 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : "";
 }
 
 export function visTlf(v: string | undefined): string {
@@ -105,12 +139,31 @@ function holdRang(h: string, hold: readonly string[]): number {
   return i === -1 ? hold.length : i;
 }
 
-// Fortrinsret: holdets plads på listen, derefter den ældste booking.
-function foerst(a: VeoBooking, b: VeoBooking, hold: readonly string[]): number {
-  return (
-    holdRang(a.hold, hold) - holdRang(b.hold, hold) ||
-    (a.oprettet < b.oprettet ? -1 : a.oprettet > b.oprettet ? 1 : a.id < b.id ? -1 : 1)
-  );
+// Standard for fristen, hvis den ikke kan læses fra databasen.
+export const STANDARD_FRIST_DAGE = 4;
+
+// Fortrinsretten gælder kun for bookinger, der er lavet mindst `fristDage` før
+// kampdagen. En booking lavet senere går ikke foran nogen: så kan et hold ikke
+// booke samme dag og tage kameraet fra et hold, der har planlagt efter det.
+export function harFortrinsret(b: Pick<VeoBooking, "dato" | "oprettet">, fristDage: number): boolean {
+  const oprettet = Date.parse(b.oprettet);
+  if (Number.isNaN(oprettet)) return true;
+  return (Date.parse(`${b.dato}T00:00:00Z`) - oprettet) / 86_400_000 >= fristDage;
+}
+
+function tidsorden(a: VeoBooking, b: VeoBooking): number {
+  return a.oprettet < b.oprettet ? -1 : a.oprettet > b.oprettet ? 1 : a.id < b.id ? -1 : 1;
+}
+
+// Rækkefølgen i køen: først bookinger med fortrinsret, efter holdets plads på
+// listen og derefter den ældste. Så bookinger lavet inden for fristen, i den
+// rækkefølge de blev lavet.
+function foerst(a: VeoBooking, b: VeoBooking, hold: readonly string[], fristDage: number): number {
+  const fa = harFortrinsret(a, fristDage);
+  const fb = harFortrinsret(b, fristDage);
+  if (fa !== fb) return fa ? -1 : 1;
+  if (!fa) return tidsorden(a, b);
+  return holdRang(a.hold, hold) - holdRang(b.hold, hold) || tidsorden(a, b);
 }
 
 export type Plads =
@@ -119,11 +172,15 @@ export type Plads =
 
 // Hvem har et kamera, og hvem står på venteliste. Regnes altid ud af hele
 // listen, så den næste i køen rykker op, når en booking slettes.
-export function pladser(liste: VeoBooking[], hold: readonly string[]): Map<string, Plads> {
+export function pladser(
+  liste: VeoBooking[],
+  hold: readonly string[],
+  fristDage: number
+): Map<string, Plads> {
   const m = new Map<string, Plads>();
   const har: VeoBooking[] = [];
   const venter: VeoBooking[] = [];
-  for (const b of [...liste].sort((a, b) => foerst(a, b, hold))) {
+  for (const b of [...liste].sort((a, b) => foerst(a, b, hold, fristDage))) {
     const foran = optagetAf(b, har);
     if (foran) {
       m.set(b.id, { venteliste: true, foran, nr: overlap(b, venter).length + 1 });
@@ -140,11 +197,12 @@ export function pladser(liste: VeoBooking[], hold: readonly string[]): Map<strin
 export function virkning(
   b: VeoBooking,
   liste: VeoBooking[],
-  hold: readonly string[]
+  hold: readonly string[],
+  fristDage: number
 ): { plads: Plads; mister: VeoBooking[] } {
   const rest = liste.filter((x) => x.id !== b.id && x.dato === b.dato);
-  const foer = pladser(rest, hold);
-  const efter = pladser([...rest, b], hold);
+  const foer = pladser(rest, hold, fristDage);
+  const efter = pladser([...rest, b], hold, fristDage);
   return {
     plads: efter.get(b.id)!,
     mister: rest.filter((x) => !foer.get(x.id)!.venteliste && efter.get(x.id)!.venteliste),
