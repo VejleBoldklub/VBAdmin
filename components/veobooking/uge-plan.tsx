@@ -3,8 +3,9 @@
 import { kampLaengde, pladser, minutter, visKl, type KalenderKamp, type VeoBooking } from "@/features/veobooking/koe";
 import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
 
-// Ugens syv dage med kameraerne som spor. Fyldte bjælker har et kamera, stiplede
-// står på venteliste.
+// Ugens syv dage hen ad og tiden ned ad, med kameraerne som spor. Fyldte
+// bjælker har et kamera, stiplede står på venteliste, hvide er DBU-kampe, der
+// ikke er booket. På en telefon kan kalenderen rulles sidelæns.
 
 type Props = {
   datoer: string[];
@@ -45,108 +46,132 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vael
     ...iUgen.map((b) => Math.ceil(minutter(b.slut) / 60) * 60),
     ...kampeIUgen.map((k) => Math.ceil(kampSlut(k) / 60) * 60)
   );
-  const pc = (m: number) => ((m - lo) / (hi - lo)) * 100;
-
+  // Dage hen ad, tider ned ad. 40 px pr. time.
+  const PX = 40 / 60;
+  const top = (m: number) => (m - lo) * PX;
+  const hoejde = (hi - lo) * PX;
   const timer: number[] = [];
-  for (let m = Math.ceil(lo / 120) * 120; m <= hi; m += 120) timer.push(m);
+  for (let m = lo; m < hi; m += 60) timer.push(m);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white">
-      <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-2 border-b border-slate-200 px-3 pb-1 pt-3 sm:grid-cols-[72px_minmax(0,1fr)]">
-        <span />
-        <div className="relative h-4">
-          {timer.map((m) => (
-            <span
-              key={m}
-              style={{ left: `${Math.min(97, Math.max(3, pc(m)))}%` }}
-              className="absolute -translate-x-1/2 text-[10px] font-medium tabular-nums text-slate-500"
-            >
-              {m / 60}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {datoer.map((dato) => {
-        const dag = iUgen.filter((b) => b.dato === dato).sort((a, b) => (a.start < b.start ? -1 : 1));
-        const st = pladser(dag, hold, fristDage);
-        const spor: VeoBooking[][] = [[], []];
-        const koe: VeoBooking[][] = [];
-        for (const b of dag) {
-          if (st.get(b.id)?.venteliste) {
-            koe.push([b]);
-            continue;
-          }
-          const ledig = spor.find((l) => !l.length || l[l.length - 1].slut <= b.start);
-          if (ledig) ledig.push(b);
-          else spor.push([b]);
-        }
-        const alle = [...spor, ...koe];
-        const erIDag = dato === iDag;
-
-        const dagEtiket = (
-          <>
-            <span
-              className={`block text-[11px] font-bold uppercase tracking-wide ${
-                erIDag ? "text-red-700" : "text-slate-600"
-              }`}
-            >
-              {dagNavn(dato)}
-            </span>
-            <span className="block text-xs font-semibold text-slate-950">{dagTal(dato)}</span>
-          </>
-        );
-
-        return (
-          <div
-            key={dato}
-            className={`grid grid-cols-[56px_minmax(0,1fr)] items-center gap-2 border-b border-slate-100 px-3 py-1.5 last:border-b-0 sm:grid-cols-[72px_minmax(0,1fr)] ${
-              erIDag ? "bg-red-50/60" : ""
-            }`}
-          >
-            {vaelgDag ? (
-              <button
-                type="button"
-                onClick={() => vaelgDag(dato)}
-                className="rounded-md px-1 py-1 text-left hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
-                aria-label={`Vælg ${dagNavn(dato)} ${dagTal(dato)} i formularen`}
-              >
-                {dagEtiket}
-              </button>
-            ) : (
-              <div className="px-1 py-1">{dagEtiket}</div>
-            )}
-
-            <div className="grid gap-1">
-              {alle.map((l, i) => {
-                const erKoe = i >= spor.length;
-                return (
-                  <div
-                    key={i}
-                    className={`relative h-7 overflow-hidden rounded ${
-                      erKoe ? "border border-dashed border-slate-200" : "bg-slate-100"
-                    }`}
+      <div className="overflow-x-auto">
+        <div className="min-w-[640px]">
+          <div className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))] border-b border-slate-200">
+            <span />
+            {datoer.map((dato) => {
+              const erIDag = dato === iDag;
+              const etiket = (
+                <>
+                  <span
+                    className={`block text-[11px] font-bold uppercase tracking-wide ${erIDag ? "text-red-700" : "text-slate-600"}`}
                   >
-                    {l.map((b) => {
+                    {dagNavn(dato)}
+                  </span>
+                  <span className="block text-xs font-semibold text-slate-950">{dagTal(dato)}</span>
+                </>
+              );
+              return vaelgDag ? (
+                <button
+                  key={dato}
+                  type="button"
+                  onClick={() => vaelgDag(dato)}
+                  className={`border-l border-slate-100 px-1 py-2 text-center hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-700 ${erIDag ? "bg-red-50/60" : ""}`}
+                  aria-label={`Ny booking ${dagNavn(dato)} ${dagTal(dato)}`}
+                >
+                  {etiket}
+                </button>
+              ) : (
+                <div key={dato} className={`border-l border-slate-100 px-1 py-2 text-center ${erIDag ? "bg-red-50/60" : ""}`}>
+                  {etiket}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-[40px_repeat(7,minmax(0,1fr))]">
+            <div className="relative" style={{ height: hoejde }}>
+              {timer.map((m) => (
+                <span
+                  key={m}
+                  style={{ top: top(m) }}
+                  className="absolute right-1.5 -translate-y-1/2 text-[10px] font-medium tabular-nums text-slate-500 first:translate-y-0"
+                >
+                  {String(m / 60).padStart(2, "0")}
+                </span>
+              ))}
+            </div>
+
+            {datoer.map((dato) => {
+              const dag = iUgen.filter((b) => b.dato === dato).sort((a, b) => (a.start < b.start ? -1 : 1));
+              const st = pladser(dag, hold, fristDage);
+              const spor: VeoBooking[][] = [[], []];
+              const koe: VeoBooking[][] = [];
+              for (const b of dag) {
+                if (st.get(b.id)?.venteliste) {
+                  const l = koe.find((x) => x[x.length - 1].slut <= b.start);
+                  if (l) l.push(b);
+                  else koe.push([b]);
+                  continue;
+                }
+                const ledig = spor.find((l) => !l.length || l[l.length - 1].slut <= b.start);
+                if (ledig) ledig.push(b);
+                else spor.push([b]);
+              }
+              const dagKampe = kampeIUgen.filter((k) => k.dato === dato);
+              const kampSpor: KalenderKamp[][] = [];
+              for (const k of [...dagKampe].sort((a, b) => (a.kl < b.kl ? -1 : 1))) {
+                const l = kampSpor.find((x) => kampSlut(x[x.length - 1]) <= minutter(k.kl));
+                if (l) l.push(k);
+                else kampSpor.push([k]);
+              }
+              const spor2 = [...spor, ...koe];
+              const antal = spor2.length + kampSpor.length;
+              const bredde = 100 / antal;
+              const erIDag = dato === iDag;
+
+              return (
+                <div
+                  key={dato}
+                  className={`relative border-l border-slate-100 ${erIDag ? "bg-red-50/40" : ""}`}
+                  style={{ height: hoejde }}
+                >
+                  {timer.map((m) => (
+                    <div key={m} className="absolute inset-x-0 border-t border-slate-100" style={{ top: top(m) }} />
+                  ))}
+                  {/* De to kameraer som svage spor i baggrunden. */}
+                  {[0, 1].map((i) => (
+                    <div
+                      key={i}
+                      className="absolute inset-y-0 bg-slate-50"
+                      style={{ left: `calc(${i * bredde}% + 1px)`, width: `calc(${bredde}% - 2px)` }}
+                    />
+                  ))}
+
+                  {spor2.map((l, i) =>
+                    l.map((b) => {
                       const p = st.get(b.id);
                       const nr = p?.venteliste ? p.nr : null;
                       const tekst = beskrivelse(b, nr);
-                      const venstre = pc(minutter(b.start));
-                      const bredde = pc(minutter(b.slut)) - venstre;
                       const farve = nr
                         ? "border-2 border-dashed border-red-700 bg-white text-slate-900"
                         : b.sted === "ude"
                           ? "bg-slate-700 text-white"
                           : "bg-red-700 text-white";
+                      const stil = {
+                        top: top(minutter(b.start)),
+                        height: Math.max(18, (minutter(b.slut) - minutter(b.start)) * PX),
+                        left: `calc(${i * bredde}% + 1px)`,
+                        width: `calc(${bredde}% - 2px)`,
+                      };
                       const indhold = (
-                        <span className="block truncate text-[11px] font-semibold leading-7">
-                          {b.hold}
-                          <span className="hidden font-normal sm:inline"> – {b.modstander}</span>
-                          {nr ? <span className="font-bold text-red-700"> · Venteliste {nr}</span> : null}
+                        <span className="block overflow-hidden text-[10px] font-semibold leading-tight">
+                          <span className="block truncate">{b.hold}</span>
+                          <span className="block truncate font-normal opacity-90">{visKl(b.start)}</span>
+                          {nr ? <span className="block truncate font-bold text-red-700">Vente {nr}</span> : null}
                         </span>
                       );
-                      const klasse = `absolute top-0 h-full rounded px-1.5 text-left ${farve}`;
-                      const stil = { left: `${venstre}%`, width: `${bredde}%` };
+                      const klasse = `absolute overflow-hidden rounded px-1 py-0.5 text-left ${farve}`;
                       return vaelgBooking ? (
                         <button
                           key={b.id}
@@ -165,39 +190,40 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vael
                           <span className="sr-only">{tekst}</span>
                         </div>
                       );
-                    })}
-                  </div>
-                );
-              })}
-              {kampeIUgen
-                .filter((k) => k.dato === dato)
-                .map((k) => {
-                  const venstre = pc(minutter(k.kl));
-                  const bredde = Math.max(pc(kampSlut(k)) - venstre, 14);
-                  return (
-                    <div key={k.id} className="relative h-7">
+                    })
+                  )}
+
+                  {kampSpor.map((l, j) =>
+                    l.map((k) => (
                       <button
+                        key={k.id}
                         type="button"
                         onClick={() => vaelgKamp?.(k)}
                         title={`Ikke booket: ${k.hold} mod ${k.modstander} (${k.sted}) kl. ${visKl(k.kl)}. Tryk for at booke.`}
-                        style={{ left: `${Math.min(venstre, 100 - bredde)}%`, width: `${bredde}%` }}
-                        className="absolute top-0 flex h-full items-center gap-1.5 overflow-hidden rounded border border-slate-300 bg-slate-50 px-1.5 text-left text-[11px] text-slate-500 hover:border-slate-500 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                        style={{
+                          top: top(minutter(k.kl)),
+                          height: Math.max(36, (kampSlut(k) - minutter(k.kl)) * PX),
+                          left: `calc(${(spor2.length + j) * bredde}% + 1px)`,
+                          width: `calc(${bredde}% - 2px)`,
+                        }}
+                        className="absolute flex flex-col overflow-hidden rounded border border-slate-300 bg-white px-1 py-0.5 text-left text-[10px] leading-tight text-slate-500 hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
                       >
-                        <span className="truncate">
-                          <span className="font-semibold">Ikke booket</span> · {visKl(k.kl)} {k.hold}
-                          <span className="hidden sm:inline"> – {k.modstander}</span>
+                        <span className="block truncate font-semibold">Ikke booket</span>
+                        <span className="block truncate">
+                          {visKl(k.kl)} {k.hold}
                         </span>
-                        <span className="ml-auto shrink-0 rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="mt-auto self-start rounded bg-slate-700 px-1 py-px text-[9px] font-bold text-white">
                           Book
                         </span>
                       </button>
-                    </div>
-                  );
-                })}
-            </div>
+                    ))
+                  )}
+                </div>
+              );
+            })}
           </div>
-        );
-      })}
+        </div>
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200 px-3 py-2.5 text-[11px] text-slate-600">
         <span className="flex items-center gap-1.5">
