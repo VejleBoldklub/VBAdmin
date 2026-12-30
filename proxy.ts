@@ -40,6 +40,7 @@ const MODUL_FOR_STI: { praefiks: string; modul: string }[] = [
   { praefiks: "/admin/infoskaerm", modul: "infoskaerm" },
   { praefiks: "/admin/signage", modul: "signage" },
   { praefiks: "/admin/vejledninger", modul: "vejledninger" },
+  { praefiks: "/admin/veobooking", modul: "veobooking" },
 ];
 
 function tilLogin(req: NextRequest) {

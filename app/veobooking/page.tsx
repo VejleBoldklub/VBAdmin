@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentVeoBookinger } from "@/features/veobooking/data";
+import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoSide from "@/components/veobooking/veo-side";
 
-// Trænernes bookingside til klubbens to Veo-kameraer.
+// Trænernes bookingside til klubbens to VEO-kameraer.
 //
 // Vises i en iframe på klubbens hjemmeside bag Trænerlogin, ligesom
 // lokalebookingen. Siden tegner derfor hverken logo eller adminskal. Adressen er
@@ -16,7 +17,7 @@ import VeoSide from "@/components/veobooking/veo-side";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Book et Veo-kamera · Vejle Boldklub",
+  title: "Book et VEO-kamera · Vejle Boldklub",
   robots: { index: false, follow: false },
 };
 
@@ -29,13 +30,17 @@ function dageSiden(dato: string, dage: number): string {
 
 export default async function VeoBookingPage() {
   const iDag = danskTid(new Date()).dato;
+  const hold = await hentHold();
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
 
   return (
     <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
       <div className="mx-auto w-full max-w-6xl">
-        <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et Veo-kamera</h1>
-        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} kunneIkkeLaese={!r.ok} />
+        <div className="mb-4 flex items-center gap-3">
+          <Image src="/veo-logo.png" alt="VEO" width={800} height={260} priority className="h-7 w-auto sm:h-8" />
+          <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et VEO-kamera</h1>
+        </div>
+        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold} kunneIkkeLaese={!r.ok} />
       </div>
     </main>
   );

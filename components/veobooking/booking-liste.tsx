@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { HOLD, pladser, visKl, visTlf, type VeoBooking } from "@/features/veobooking/koe";
+import { pladser, visKl, visTlf, type VeoBooking } from "@/features/veobooking/koe";
 
 type Props = {
   bookinger: VeoBooking[];
   iDag: string;
+  hold: readonly string[];
   ret?: (b: VeoBooking) => void;
   slet?: (b: VeoBooking) => void;
   optaget?: boolean;
@@ -32,7 +33,7 @@ function kontakter(l: VeoBooking[], medKontakt: boolean): string {
 const KNAP =
   "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50";
 
-export default function BookingListe({ bookinger, iDag, ret, slet, optaget }: Props) {
+export default function BookingListe({ bookinger, iDag, hold: alleHold, ret, slet, optaget }: Props) {
   const [hold, setHold] = useState("");
   const [tidligere, setTidligere] = useState(false);
 
@@ -55,7 +56,7 @@ export default function BookingListe({ bookinger, iDag, ret, slet, optaget }: Pr
             className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm! text-slate-900 focus:border-red-700 focus:outline-none focus:ring-1 focus:ring-red-700"
           >
             <option value="">Alle hold</option>
-            {HOLD.map((h) => (
+            {alleHold.map((h) => (
               <option key={h} value={h}>
                 {h}
               </option>
@@ -80,7 +81,7 @@ export default function BookingListe({ bookinger, iDag, ret, slet, optaget }: Pr
       ) : (
         datoer.map((dato) => {
           const dag = bookinger.filter((b) => b.dato === dato);
-          const st = pladser(dag);
+          const st = pladser(dag, alleHold);
           return (
             <div key={dato} className="mt-5">
               <h3 className="text-sm font-bold text-slate-950">{langDato(dato)}</h3>

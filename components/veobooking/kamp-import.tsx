@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { klampet, HOLD, minutter, normalTlf, SIDSTE, TRANSPORT, virkning, visTlf, type VeoBooking } from "@/features/veobooking/koe";
+import { klampet, minutter, normalTlf, SIDSTE, TRANSPORT, virkning, visTlf, type VeoBooking } from "@/features/veobooking/koe";
 import { laesKampprogram } from "@/features/veobooking/kampprogram";
 import { importerVeoKampe, type Indtastning } from "@/features/veobooking/handlinger";
 import { FELT, huskKontakt, laesKontakt, MAERKAT } from "./faelles";
@@ -12,6 +12,7 @@ import { FELT, huskKontakt, laesKontakt, MAERKAT } from "./faelles";
 type Props = {
   bookinger: VeoBooking[];
   iDag: string;
+  alleHold: readonly string[];
   deaktiveret: boolean;
   efterImport: (forsteDato: string) => void;
   visBesked: (tekst: string) => void;
@@ -38,7 +39,7 @@ type Raekke = {
   problem: boolean;
 };
 
-export default function KampImport({ bookinger, iDag, deaktiveret, efterImport, visBesked }: Props) {
+export default function KampImport({ bookinger, iDag, alleHold, deaktiveret, efterImport, visBesked }: Props) {
   const [tekst, setTekst] = useState("");
   const [hold, setHold] = useState("");
   const [laengde, setLaengde] = useState("90");
@@ -53,9 +54,9 @@ export default function KampImport({ bookinger, iDag, deaktiveret, efterImport, 
     /* eslint-disable react-hooks/set-state-in-effect -- localStorage findes først i browseren */
     setNavn(k.navn);
     setMobil(visTlf(k.mobil));
-    if (HOLD.some((h) => h === k.hold)) setHold(k.hold);
+    if (alleHold.includes(k.hold)) setHold(k.hold);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [alleHold]);
 
   const { raekker, sprungetOver } = useMemo(() => {
     const { kampe, sprungetOver } = laesKampprogram(tekst);
@@ -118,7 +119,7 @@ export default function KampImport({ bookinger, iDag, deaktiveret, efterImport, 
           oprettet: "9999",
         };
         if (hold) {
-          const { plads, mister } = virkning(vb, [...bookinger, ...valgte]);
+          const { plads, mister } = virkning(vb, [...bookinger, ...valgte], alleHold);
           r.problem = plads.venteliste;
           r.note = plads.venteliste
             ? `Venteliste nr. ${plads.nr} efter ${plads.foran.map((x) => x.hold).join(" og ")}`
@@ -130,7 +131,7 @@ export default function KampImport({ bookinger, iDag, deaktiveret, efterImport, 
       }
     }
     return { raekker: ud, sprungetOver };
-  }, [tekst, hold, laengde, bookinger, iDag, fravalgt]);
+  }, [tekst, hold, laengde, bookinger, iDag, fravalgt, alleHold]);
 
   const valgte = raekker.filter((r) => r.kanVaelges && !fravalgt[r.noegle]);
   const konflikter = raekker.filter((r) => r.konflikt).length;
@@ -174,7 +175,7 @@ export default function KampImport({ bookinger, iDag, deaktiveret, efterImport, 
               </label>
               <select id="ihold" className={`${FELT} mt-1`} value={hold} onChange={(e) => setHold(e.target.value)}>
                 <option value="">Vælg hold</option>
-                {HOLD.map((h) => (
+                {alleHold.map((h) => (
                   <option key={h}>{h}</option>
                 ))}
               </select>

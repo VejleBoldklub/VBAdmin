@@ -1,17 +1,19 @@
-// Holdene, kameraerne og køen til Veo-kameraerne.
+// Holdene, kameraerne og køen til VEO-kameraerne.
 //
 // Filen har med vilje ingen importer: den bruges både af serverhandlingerne og
 // af kalenderen i browseren, og de to skal regne nøjagtig ens. Ellers kunne
 // formularen love et kamera, som listen bagefter viser på venteliste.
 
-// Rækkefølgen er fortrinsretten: ældste hold først. Står et hold ikke her,
-// kan det ikke bookes. Kvindeserien er klubbens seniorhold og står derfor lige
-// efter C-Liga.
-export const HOLD = ["C-Liga", "Kvindeserien", "U17", "U15", "U14", "U13", "U12"] as const;
-export type Hold = (typeof HOLD)[number];
+// Holdene og deres fortrinsret ligger i tabellen veo_hold og rettes i Admin
+// (/admin/veobooking). Rækkefølgen er fortrinsretten: første hold går forrest.
+// Står et hold ikke på listen, kan det ikke bookes, og dets gamle bookinger
+// kommer bagerst i køen.
+//
+// Listen her bruges kun, hvis tabellen ikke kan læses, så siden stadig virker.
+export const STANDARD_HOLD: readonly string[] = ["C-Liga", "Kvindeserien", "U17", "U15", "U14", "U13", "U12"];
 
-export function erHold(v: unknown): v is Hold {
-  return typeof v === "string" && HOLD.some((h) => h === v);
+export function erHold(v: unknown, hold: readonly string[]): v is string {
+  return typeof v === "string" && hold.includes(v);
 }
 
 export const KAMERAER = 2;
@@ -98,15 +100,15 @@ function optagetAf<T extends Tid>(b: Tid, liste: T[]): T[] | null {
   return fuld.size ? [...fuld] : null;
 }
 
-function holdRang(h: string): number {
-  const i = HOLD.findIndex((x) => x === h);
-  return i === -1 ? HOLD.length : i;
+function holdRang(h: string, hold: readonly string[]): number {
+  const i = hold.indexOf(h);
+  return i === -1 ? hold.length : i;
 }
 
-// Fortrinsret: ældste hold først, derefter den ældste booking.
-function foerst(a: VeoBooking, b: VeoBooking): number {
+// Fortrinsret: holdets plads på listen, derefter den ældste booking.
+function foerst(a: VeoBooking, b: VeoBooking, hold: readonly string[]): number {
   return (
-    holdRang(a.hold) - holdRang(b.hold) ||
+    holdRang(a.hold, hold) - holdRang(b.hold, hold) ||
     (a.oprettet < b.oprettet ? -1 : a.oprettet > b.oprettet ? 1 : a.id < b.id ? -1 : 1)
   );
 }
@@ -117,11 +119,11 @@ export type Plads =
 
 // Hvem har et kamera, og hvem står på venteliste. Regnes altid ud af hele
 // listen, så den næste i køen rykker op, når en booking slettes.
-export function pladser(liste: VeoBooking[]): Map<string, Plads> {
+export function pladser(liste: VeoBooking[], hold: readonly string[]): Map<string, Plads> {
   const m = new Map<string, Plads>();
   const har: VeoBooking[] = [];
   const venter: VeoBooking[] = [];
-  for (const b of [...liste].sort(foerst)) {
+  for (const b of [...liste].sort((a, b) => foerst(a, b, hold))) {
     const foran = optagetAf(b, har);
     if (foran) {
       m.set(b.id, { venteliste: true, foran, nr: overlap(b, venter).length + 1 });
@@ -137,11 +139,12 @@ export function pladser(liste: VeoBooking[]): Map<string, Plads> {
 // Hvad der sker, hvis b bliver gemt: egen plads, og hvem der mister kameraet.
 export function virkning(
   b: VeoBooking,
-  liste: VeoBooking[]
+  liste: VeoBooking[],
+  hold: readonly string[]
 ): { plads: Plads; mister: VeoBooking[] } {
   const rest = liste.filter((x) => x.id !== b.id && x.dato === b.dato);
-  const foer = pladser(rest);
-  const efter = pladser([...rest, b]);
+  const foer = pladser(rest, hold);
+  const efter = pladser([...rest, b], hold);
   return {
     plads: efter.get(b.id)!,
     mister: rest.filter((x) => !foer.get(x.id)!.venteliste && efter.get(x.id)!.venteliste),

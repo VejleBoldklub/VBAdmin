@@ -14,6 +14,7 @@ export const MODULER = [
   "infoskaerm",
   "signage",
   "vejledninger",
+  "veobooking",
 ] as const;
 
 export type Modul = (typeof MODULER)[number];

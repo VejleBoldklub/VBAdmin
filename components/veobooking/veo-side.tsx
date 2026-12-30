@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  HOLD,
   klampet,
   minutter,
   normalTlf,
@@ -29,6 +28,8 @@ import KampImport from "./kamp-import";
 type Props = {
   bookinger: VeoBooking[];
   iDag: string;
+  // Holdene i fortrinsrækkefølge, fra Admin.
+  hold: readonly string[];
   // Den offentlige kalender: ingen formular, ingen knapper, ingen kontakter.
   kunLaes?: boolean;
   kunneIkkeLaese?: boolean;
@@ -60,7 +61,7 @@ function og(l: string[]): string {
   return l.length > 1 ? `${l.slice(0, -1).join(", ")} og ${l.at(-1)}` : (l[0] ?? "");
 }
 
-export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Props) {
+export default function VeoSide({ bookinger, iDag, hold: alleHold, kunLaes, kunneIkkeLaese }: Props) {
   const router = useRouter();
   const [uge, setUge] = useState(() => ugeNoegleForDato(iDag));
   const [v, setV] = useState<Indtastning>(TOM);
@@ -76,8 +77,8 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
     if (kunLaes) return;
     const k = laesKontakt();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage findes først i browseren
-    setV((f) => ({ ...f, navn: k.navn, mobil: visTlf(k.mobil), hold: erGyldigtHold(k.hold) ? k.hold : "" }));
-  }, [kunLaes]);
+    setV((f) => ({ ...f, navn: k.navn, mobil: visTlf(k.mobil), hold: alleHold.includes(k.hold) ? k.hold : "" }));
+  }, [kunLaes, alleHold]);
 
   useEffect(() => {
     if (!toast) return;
@@ -211,14 +212,14 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
       return samtidig.length
         ? `Allerede booket ${dag}: ${navne}. Vælg hold for at se, om I får et kamera.`
         : `Begge kameraer er ledige ${dag} i tidsrummet.`;
-    const { plads, mister } = virkning(ny, bookinger);
+    const { plads, mister } = virkning(ny, bookinger, alleHold);
     const kontakt = (l: VeoBooking[]) => og(l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`));
     if (plads.venteliste)
       return `!Begge kameraer er optaget ${dag}. I kommer på venteliste som nr. ${plads.nr} efter ${kontakt(plads.foran)}.`;
     if (mister.length)
       return `!${v.hold} har fortrinsret og får et kamera ${dag}. På venteliste kommer ${kontakt(mister)}. Giv dem besked.`;
     return samtidig.length ? `I får et kamera ${dag}. Samtidig: ${navne}.` : `Begge kameraer er ledige ${dag} i tidsrummet.`;
-  }, [bookinger, v, ude, retId, kunLaes]);
+  }, [bookinger, v, ude, retId, kunLaes, alleHold]);
 
   const advarsel = status.startsWith("!");
 
@@ -238,7 +239,7 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
             </h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">
               Du booker en tid, ikke et bestemt kamera. Klubben har to. Er der flere bookinger på samme tid, går de
-              ældste hold forrest: {HOLD.join(", ")}. Resten kommer på venteliste.
+              ældste hold forrest: {alleHold.join(", ")}. Resten kommer på venteliste.
             </p>
 
             <form onSubmit={gem} noValidate className="mt-4 grid grid-cols-2 gap-3">
@@ -248,7 +249,7 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
                 </label>
                 <select id="hold" className={`${FELT} mt-1`} value={v.hold} onChange={(e) => saet("hold", e.target.value)}>
                   <option value="">Vælg hold</option>
-                  {HOLD.map((h) => (
+                  {alleHold.map((h) => (
                     <option key={h}>{h}</option>
                   ))}
                 </select>
@@ -427,6 +428,7 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
               datoer={datoer}
               bookinger={bookinger}
               iDag={iDag}
+              hold={alleHold}
               vaelgBooking={kunLaes ? undefined : ret}
               vaelgDag={
                 kunLaes
@@ -446,6 +448,7 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
           <KampImport
             bookinger={bookinger}
             iDag={iDag}
+            alleHold={alleHold}
             deaktiveret={!!kunneIkkeLaese}
             efterImport={(forsteDato) => {
               setUge(ugeNoegleForDato(forsteDato));
@@ -460,6 +463,7 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
         <BookingListe
           bookinger={bookinger}
           iDag={iDag}
+          hold={alleHold}
           ret={kunLaes ? undefined : ret}
           slet={kunLaes ? undefined : slet}
           optaget={venter}
@@ -494,10 +498,6 @@ export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Pr
       )}
     </>
   );
-}
-
-function erGyldigtHold(h: string): boolean {
-  return HOLD.some((x) => x === h);
 }
 
 function tjekFormular(v: Indtastning, iDag: string, ny: boolean): string {

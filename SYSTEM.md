@@ -211,9 +211,9 @@ Databasefunktionen `slet_egen_booking` bruges ikke. Fordi id'et nu står i kalen
 
 Endnu ikke bygget: svarheaderne der tillader indlejring fra klubbens domæne.
 
-## 7a. Veo-booking
+## 7a. VEO-booking
 
-Klubbens to Veo-kameraer bookes af trænerne. Modulet bygger på Jan Neergaards prototype og erstatter den.
+Klubbens to VEO-kameraer bookes af trænerne. Modulet bygger på Jan Neergaards prototype og erstatter den.
 
 Ruter, begge uden login og uden for adminlayoutet:
 
@@ -222,10 +222,10 @@ Ruter, begge uden login og uden for adminlayoutet:
 
 Regler:
 
-- Der bookes en tid, ikke et bestemt kamera. Er begge kameraer optaget, går de ældste hold forrest i rækkefølgen i `features/veobooking/koe.ts` (C-Liga, Kvindeserien, U17, U15, U14, U13, U12), derefter den ældste booking. Resten står på venteliste. Pladserne gemmes ikke, men regnes ud af listen hver gang, så den næste rykker op, når en booking slettes. Der er derfor ingen udelukkelsesregel i databasen.
+- Der bookes en tid, ikke et bestemt kamera. Er begge kameraer optaget, går de ældste hold forrest i den rækkefølge, der er sat i Admin (fra start C-Liga, Kvindeserien, U17, U15, U14, U13, U12), derefter den ældste booking. Resten står på venteliste. Pladserne gemmes ikke, men regnes ud af listen hver gang, så den næste rykker op, når en booking slettes. Der er derfor ingen udelukkelsesregel i databasen.
 - Ved en udekamp er kameraet væk i transporttiden. Bookingen gemmer både kameraets tid og kampens tid.
 - Alle på trænersiden kan rette og slette alle bookinger. Sletning er blød (`slettet`), og kan fortrydes i et kvarter.
-- Hold tilføjes i `HOLD` i `koe.ts`. Der er ingen liste over hold i databasen.
+- Holdene og deres rækkefølge ligger i tabellen `veo_hold` og rettes i Admin under `/admin/veobooking` (modulnøgle `veobooking`). Rækkefølgen gælder med det samme, også for eksisterende bookinger. Et fjernet hold kan ikke vælges, og dets bookinger kommer bagerst i køen. Kan tabellen ikke læses, bruges standardlisten i `koe.ts`. Skemaet ligger i `supabase/veobooking-hold.sql`.
 
 Persondata: trænersiden viser navn og mobil på den, der har booket, så holdene kan finde hinanden. Den offentlige kalender henter dem slet ikke fra databasen. Der gemmes ingen e-mailadresse. Klubbens hjemmeside fortæller ikke iframen, hvem der er logget ind, så navn og mobil huskes i stedet i brugerens egen browser.
 

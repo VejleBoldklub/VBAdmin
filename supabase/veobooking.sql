@@ -1,4 +1,4 @@
--- Veo-booking: klubbens to Veo-kameraer, booket af trænerne.
+-- VEO-booking: klubbens to VEO-kameraer, booket af trænerne.
 --
 -- Køres én gang i Supabase' SQL Editor. Kan køres igen uden at gøre skade.
 --
