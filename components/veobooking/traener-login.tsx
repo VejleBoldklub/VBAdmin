@@ -22,6 +22,18 @@ export default function TraenerLogin({ traener }: Props) {
   const [fejl, setFejl] = useState("");
   const [venter, start] = useTransition();
 
+  // Er VBAdmin opdateret, mens siden stod åben, fejler kaldet. Så genindlæses
+  // siden i stedet for at gå i stå; en kode, der allerede er sendt, gælder stadig.
+  const kald = async <T,>(fn: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await fn();
+    } catch {
+      setFejl("Siden er blevet opdateret. Den genindlæses nu, prøv så igen.");
+      setTimeout(() => location.reload(), 1500);
+      return null;
+    }
+  };
+
   if (traener) {
     return (
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-950">
@@ -34,7 +46,7 @@ export default function TraenerLogin({ traener }: Props) {
           disabled={venter}
           onClick={() =>
             start(async () => {
-              await logUdVeo();
+              await kald(() => logUdVeo());
               router.refresh();
             })
           }
@@ -50,7 +62,8 @@ export default function TraenerLogin({ traener }: Props) {
     e.preventDefault();
     setFejl("");
     start(async () => {
-      const s = await sendVeoKode(email);
+      const s = await kald(() => sendVeoKode(email));
+      if (!s) return;
       if (!s.ok) return setFejl(s.fejl);
       setBesked(s.besked);
       setTrin("kode");
@@ -61,7 +74,8 @@ export default function TraenerLogin({ traener }: Props) {
     e.preventDefault();
     setFejl("");
     start(async () => {
-      const s = await bekraeftVeoKode(email, kode);
+      const s = await kald(() => bekraeftVeoKode(email, kode));
+      if (!s) return;
       if (!s.ok) return setFejl(s.fejl);
       router.refresh();
     });
@@ -96,6 +110,18 @@ export default function TraenerLogin({ traener }: Props) {
           />
           <button type="submit" disabled={venter} className={KNAP}>
             Send kode
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (!email.includes("@")) return setFejl("Skriv din mail først.");
+              setFejl("");
+              setBesked("");
+              setTrin("kode");
+            }}
+            className="text-sm! text-slate-600 underline hover:text-slate-900"
+          >
+            Jeg har en kode
           </button>
         </form>
       ) : (
