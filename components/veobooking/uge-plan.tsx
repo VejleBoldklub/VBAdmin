@@ -58,6 +58,59 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
   return `${b.hold} mod ${b.modstander} (${b.sted}), kamera kl. ${visKl(b.start)}–${visKl(b.slut)}${kamp}, ${status}${kontakt}`;
 }
 
+const overlap = (a: Punkt, b: Punkt) => a.fra < b.til && b.fra < a.til;
+
+// Bookinger med kamera står i kamera 1 eller 2. En ubooket kamp fylder hele
+// dagen, hvis intet andet ligger samtidig, ellers et ledigt kamera. Venteliste
+// og kampe uden plads deler en ekstra smal kolonne til højre, kun når de findes.
+function placer(punkter: Punkt[]) {
+  const spor: Punkt[][] = [[], []];
+  const ekstra: Punkt[] = [];
+  const ud: {
+    p: Punkt;
+    venstre: number;
+    bredde: number;
+    s: number | "hel" | "x";
+    fra?: number;
+  }[] = [];
+  const efterTid = [...punkter].sort((a, b) => a.fra - b.fra);
+  for (const p of efterTid.filter((p) => p.status === "kamera")) {
+    const i = spor.findIndex((l) => !l.some((x) => overlap(x, p)));
+    if (i >= 0) {
+      spor[i].push(p);
+      ud.push({ p, venstre: 0, bredde: 0, s: i });
+    } else ekstra.push(p);
+  }
+  for (const p of efterTid.filter((p) => p.status === "ubooket")) {
+    if (!punkter.some((x) => x !== p && overlap(x, p))) {
+      ud.push({ p, venstre: 0, bredde: 100, s: "hel" });
+      continue;
+    }
+    const i = spor.findIndex((l) => !l.some((x) => overlap(x, p)));
+    if (i >= 0) {
+      spor[i].push(p);
+      ud.push({ p, venstre: 0, bredde: 0, s: i });
+    } else ekstra.push(p);
+  }
+  ekstra.push(...efterTid.filter((p) => p.status === "venteliste"));
+  // Ekstra-kolonnen til højre. Overlapper to punkter, rykkes det næste ned
+  // under det forrige, så intet ligger oven i hinanden. Tiden står i teksten.
+  const kam = ekstra.length ? 100 * (2 / 3) : 100;
+  for (const x of ud) {
+    if (typeof x.s === "number") {
+      x.venstre = (x.s * kam) / 2;
+      x.bredde = kam / 2;
+    }
+  }
+  let bund = -Infinity;
+  for (const p of ekstra.sort((a, b) => a.fra - b.fra)) {
+    const fra = Math.max(p.fra, bund);
+    ud.push({ p, venstre: kam, bredde: 100 - kam, s: "x", fra });
+    bund = fra + Math.max(40, p.til - p.fra);
+  }
+  return { ud, ekstra: ekstra.length > 0, kam };
+}
+
 const FARVE: Record<Punkt["status"], string> = {
   kamera: "border-red-800 bg-red-700 text-white",
   venteliste: "border-2 border-dashed border-red-700 bg-white text-slate-950",
@@ -66,31 +119,59 @@ const FARVE: Record<Punkt["status"], string> = {
 
 function Maerke({ p }: { p: Punkt }) {
   if (p.status === "kamera")
-    return <span className="rounded bg-white/20 px-1 py-px text-[10px] font-bold">VEO booket</span>;
+    return (
+      <span className="rounded bg-white/20 px-1 py-px text-[10px] font-bold">
+        VEO booket
+      </span>
+    );
   if (p.status === "venteliste")
-    return <span className="rounded bg-red-50 px-1 py-px text-[10px] font-bold text-red-700">Venteliste {p.nr}</span>;
+    return (
+      <span className="rounded bg-red-50 px-1 py-px text-[10px] font-bold text-red-700">
+        Venteliste {p.nr}
+      </span>
+    );
   return (
     <span className="flex flex-wrap items-center gap-1">
-      <span className="text-[10px] font-semibold text-slate-500">Ikke booket</span>
+      <span className="text-[10px] font-semibold text-slate-500">
+        Ikke booket
+      </span>
       {p.tryk ? (
-        <span className="rounded bg-slate-800 px-1.5 py-px text-[10px] font-bold text-white">Book</span>
+        <span className="rounded bg-slate-800 px-1.5 py-px text-[10px] font-bold text-white">
+          Book
+        </span>
       ) : null}
     </span>
   );
 }
 
 function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
+  // Lille: kalenderens blokke. Hold, modstander og tid, én linje hver, og så
+  // mange linjer, som blokken har plads til. Resten står i blokkens titel.
+  if (lille)
+    return (
+      <>
+        <span className="block truncate font-bold">{p.hold}</span>
+        <span className="block truncate">{p.modstander}</span>
+        <span className="block truncate tabular-nums opacity-80">
+          {p.status === "ubooket"
+            ? `Kl. ${p.kampKl} · ikke booket`
+            : p.status === "venteliste"
+              ? `Venteliste ${p.nr} · ${p.kampKl}`
+              : `Kl. ${p.kampKl}`}
+        </span>
+      </>
+    );
   return (
     <>
-      <span className="block text-sm font-bold tabular-nums leading-tight">Kl. {p.kampKl}</span>
-      <span className="block font-bold leading-tight">{p.hold}</span>
-      <span className="block leading-tight opacity-90">mod {p.modstander}</span>
-      {!lille && (
-        <span className="block leading-tight opacity-90">
-          {p.ude ? "Udekamp" : "Hjemmekamp"}
-        </span>
+      <span className="block font-bold">
+        Kl. {p.kampKl} · {p.hold}
+      </span>
+      <span className="block">
+        mod {p.modstander} · {p.ude ? "ude" : "hjemme"}
+      </span>
+      {p.kameraKl && (
+        <span className="block opacity-80">Kamera {p.kameraKl}</span>
       )}
-      {!lille && p.kameraKl && <span className="block leading-tight opacity-75">Kamera {p.kameraKl}</span>}
       <span className="mt-0.5 block">
         <Maerke p={p} />
       </span>
@@ -109,7 +190,8 @@ export default function UgePlan({
   kampe = [],
   vaelgKamp,
 }: Props) {
-  const kampSlut = (k: KalenderKamp) => Math.min(24 * 60, minutter(k.kl) + kampLaengde(k.hold));
+  const kampSlut = (k: KalenderKamp) =>
+    Math.min(24 * 60, minutter(k.kl) + kampLaengde(k.hold));
 
   const dage = datoer.map((dato) => {
     const dag = bookinger.filter((b) => b.dato === dato);
@@ -157,7 +239,22 @@ export default function UgePlan({
     return { dato, punkter };
   });
 
-  const knap = (p: Punkt, klasse: string, stil: React.CSSProperties | undefined, lille?: boolean) =>
+  const alle = dage.flatMap((d) => d.punkter);
+  const lo = Math.min(8 * 60, ...alle.map((p) => Math.floor(p.fra / 60) * 60));
+  const hi = Math.max(22 * 60, ...alle.map((p) => Math.ceil(p.til / 60) * 60));
+  // 48 px pr. time: en time har plads til hold, modstander og tid.
+  const PX = 48 / 60;
+  const top = (m: number) => (m - lo) * PX;
+  const hoejde = (hi - lo) * PX;
+  const timer: number[] = [];
+  for (let m = lo; m < hi; m += 60) timer.push(m);
+
+  const knap = (
+    p: Punkt,
+    klasse: string,
+    stil: React.CSSProperties | undefined,
+    lille?: boolean,
+  ) =>
     p.tryk ? (
       <button
         key={p.noegle}
@@ -168,11 +265,15 @@ export default function UgePlan({
         style={stil}
         className={`${klasse} cursor-pointer text-left hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-1`}
       >
-        <Indhold p={p} lille={lille} />
+        <span className="block text-[11px]! leading-[14px]!">
+          <Indhold p={p} lille={lille} />
+        </span>
       </button>
     ) : (
       <div key={p.noegle} title={p.titel} style={stil} className={klasse}>
-        <Indhold p={p} lille={lille} />
+        <span className="block text-[11px] leading-[14px]">
+          <Indhold p={p} lille={lille} />
+        </span>
         <span className="sr-only">{p.titel}</span>
       </div>
     );
@@ -181,10 +282,14 @@ export default function UgePlan({
     const erIDag = dato === iDag;
     const etiket = (
       <>
-        <span className={`block text-[11px] font-bold uppercase tracking-wide ${erIDag ? "text-red-700" : "text-slate-600"}`}>
+        <span
+          className={`block text-[11px] font-bold uppercase tracking-wide ${erIDag ? "text-red-700" : "text-slate-600"}`}
+        >
           {dagNavn(dato)}
         </span>
-        <span className="block text-xs font-semibold text-slate-950">{dagTal(dato)}</span>
+        <span className="block text-xs font-semibold text-slate-950">
+          {dagTal(dato)}
+        </span>
       </>
     );
     return vaelgDag ? (
@@ -209,7 +314,10 @@ export default function UgePlan({
       {/* Telefon: dag for dag. */}
       <ul className="divide-y divide-slate-100 md:hidden">
         {dage.map(({ dato, punkter }) => (
-          <li key={dato} className={`flex items-start gap-3 px-3 py-2.5 ${dato === iDag ? "bg-red-50/50" : ""}`}>
+          <li
+            key={dato}
+            className={`flex items-start gap-3 px-3 py-2.5 ${dato === iDag ? "bg-red-50/50" : ""}`}
+          >
             {dagHoved(dato, "w-12 shrink-0 rounded py-1 text-left")}
             <div className="min-w-0 flex-1 space-y-1.5">
               {punkter.length === 0 ? (
@@ -217,24 +325,102 @@ export default function UgePlan({
               ) : (
                 [...punkter]
                   .sort((a, b) => a.orden - b.orden || a.fra - b.fra)
-                  .map((p) => knap(p, `block w-full rounded-md px-2 py-1.5 text-xs ${FARVE[p.status]}`, undefined))
+                  .map((p) =>
+                    knap(
+                      p,
+                      `block w-full rounded-md px-2 py-1.5 text-xs ${FARVE[p.status]}`,
+                      undefined,
+                    ),
+                  )
               )}
             </div>
           </li>
         ))}
       </ul>
 
-      {/* Skærm: dage hen ad, og hver dags kampe i tidsorden ned ad. */}
+      {/* Skærm: dage hen ad, tider ned ad, og hver dag delt i kamera 1 og 2. */}
       <div className="hidden md:block">
-        <div className="grid grid-cols-7 divide-x divide-slate-100">
-          {dage.map(({ dato, punkter }) => (
-            <div key={dato} className={`flex min-h-56 flex-col ${dato === iDag ? "bg-red-50/40" : ""}`}>
-              {dagHoved(dato, "w-full border-b border-slate-200 px-1 py-2 text-center")}
-              <div className="flex-1 space-y-1.5 p-1.5">
-                {[...punkter]
-                  .sort((a, b) => a.orden - b.orden || a.fra - b.fra)
-                  .map((p) => knap(p, `block w-full rounded-md px-2 py-1.5 text-xs ${FARVE[p.status]}`, undefined))}
+        <div className="grid grid-cols-[36px_repeat(7,minmax(0,1fr))] border-b-2 border-slate-400">
+          <span />
+          {dage.map(({ dato, punkter }, i) => {
+            const pl = placer(punkter);
+            return (
+              <div
+                key={dato}
+                className={`border-l-2 border-slate-400 ${dato === iDag ? "bg-red-50" : i % 2 ? "bg-slate-100" : "bg-white"}`}
+              >
+                {dagHoved(dato, "w-full px-1 pt-2 pb-1 text-center")}
+                <div className="flex text-center text-[10px] font-semibold text-slate-500">
+                  <span className="py-0.5" style={{ width: `${pl.kam / 2}%` }}>
+                    Kamera 1
+                  </span>
+                  <span
+                    className="border-l border-dashed border-slate-300 py-0.5"
+                    style={{ width: `${pl.kam / 2}%` }}
+                  >
+                    Kamera 2
+                  </span>
+                  {pl.ekstra && (
+                    <span className="flex-1 border-l border-dashed border-slate-300 py-0.5 text-red-700">
+                      Uden kamera
+                    </span>
+                  )}
+                </div>
               </div>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-[36px_repeat(7,minmax(0,1fr))]">
+          <div className="relative" style={{ height: hoejde }}>
+            {timer.map((m) => (
+              <span
+                key={m}
+                style={{ top: top(m) }}
+                className="absolute right-1.5 mt-0.5 text-[10px] font-medium tabular-nums text-slate-400"
+              >
+                {String(m / 60).padStart(2, "0")}
+              </span>
+            ))}
+          </div>
+          {dage.map(({ dato, punkter }, i) => (
+            <div
+              key={dato}
+              className={`relative border-l-2 border-slate-400 ${dato === iDag ? "bg-red-50/60" : i % 2 ? "bg-slate-100/70" : "bg-white"}`}
+              style={{ height: hoejde }}
+            >
+              {timer.map((m) => (
+                <div
+                  key={m}
+                  className="absolute inset-x-0 border-t border-slate-100"
+                  style={{ top: top(m) }}
+                />
+              ))}
+              <div
+                className="absolute inset-y-0 border-l border-dashed border-slate-300"
+                style={{ left: `${placer(punkter).kam / 2}%` }}
+              />
+              {placer(punkter).ekstra && (
+                <div
+                  className="absolute inset-y-0 border-l border-dashed border-slate-300"
+                  style={{ left: `${placer(punkter).kam}%` }}
+                />
+              )}
+              {placer(punkter).ud.map(({ p, venstre, bredde, fra }) =>
+                knap(
+                  p,
+                  `absolute overflow-hidden rounded px-1 py-0.5 ${FARVE[p.status]}`,
+                  {
+                    top: top(fra ?? p.fra) + 1,
+                    height:
+                      fra !== undefined
+                        ? Math.max(40, p.til - p.fra) * PX - 2
+                        : Math.max(30, (p.til - p.fra) * PX - 2),
+                    left: `calc(${venstre}% + 2px)`,
+                    width: `calc(${bredde}% - 4px)`,
+                  },
+                  true,
+                ),
+              )}
             </div>
           ))}
         </div>
