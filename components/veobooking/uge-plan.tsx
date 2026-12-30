@@ -41,7 +41,7 @@ type Punkt = {
   // Kampstart i minutter: dagens punkter står i den rækkefølge.
   orden: number;
   kameraKl: string | null;
-  status: "kamera" | "venteliste" | "ubooket";
+  status: "kamera" | "venteliste" | "ubooket" | "fravalgt";
   nr: number | null;
   ude: boolean;
   titel: string;
@@ -60,8 +60,9 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
 
 const overlap = (a: Punkt, b: Punkt) => a.fra < b.til && b.fra < a.til;
 
-// Bookinger med kamera står i kamera 1 eller 2. En ubooket kamp fylder hele
-// dagen, hvis intet andet ligger samtidig, ellers et ledigt kamera. Venteliste
+// Bookinger med kamera står i kamera 1 eller 2. En kamp uden svar eller uden
+// VEO står i det første kamera, der er ledigt på tidspunktet, dvs. hvor den
+// ville lande, hvis den blev booket. Venteliste
 // og kampe uden plads deler en ekstra smal kolonne til højre, kun når de findes.
 function placer(punkter: Punkt[]) {
   const spor: Punkt[][] = [[], []];
@@ -81,11 +82,7 @@ function placer(punkter: Punkt[]) {
       ud.push({ p, venstre: 0, bredde: 0, s: i });
     } else ekstra.push(p);
   }
-  for (const p of efterTid.filter((p) => p.status === "ubooket")) {
-    if (!punkter.some((x) => x !== p && overlap(x, p))) {
-      ud.push({ p, venstre: 0, bredde: 100, s: "hel" });
-      continue;
-    }
+  for (const p of efterTid.filter((p) => p.status === "ubooket" || p.status === "fravalgt")) {
     const i = spor.findIndex((l) => !l.some((x) => overlap(x, p)));
     if (i >= 0) {
       spor[i].push(p);
@@ -114,8 +111,17 @@ function placer(punkter: Punkt[]) {
 const FARVE: Record<Punkt["status"], string> = {
   kamera: "border-red-800 bg-red-700 text-white",
   venteliste: "border-2 border-dashed border-red-700 bg-white text-slate-950",
-  ubooket: "border border-slate-300 bg-slate-50 text-slate-700",
+  ubooket: "border border-amber-400 border-l-4 bg-white text-slate-800",
+  fravalgt: "border border-dashed border-slate-300 bg-slate-50/80 text-slate-400",
 };
+
+export function MaglerSvar() {
+  return (
+    <span className="inline-block rounded bg-amber-100 px-1.5 py-px text-[10px] font-bold text-amber-800">
+      Mangler svar
+    </span>
+  );
+}
 
 function Maerke({ p }: { p: Punkt }) {
   if (p.status === "kamera")
@@ -130,18 +136,9 @@ function Maerke({ p }: { p: Punkt }) {
         Venteliste {p.nr}
       </span>
     );
-  return (
-    <span className="flex flex-wrap items-center gap-1">
-      <span className="text-[10px] font-semibold text-slate-500">
-        Ikke booket
-      </span>
-      {p.tryk ? (
-        <span className="rounded bg-slate-800 px-1.5 py-px text-[10px] font-bold text-white">
-          Book
-        </span>
-      ) : null}
-    </span>
-  );
+  if (p.status === "fravalgt")
+    return <span className="text-[10px] font-semibold text-slate-500">Bruger ikke VEO</span>;
+  return <MaglerSvar />;
 }
 
 function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
@@ -152,13 +149,14 @@ function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
       <>
         <span className="block truncate font-bold">{p.hold}</span>
         <span className="block truncate">{p.modstander}</span>
-        <span className="block truncate tabular-nums opacity-80">
-          {p.status === "ubooket"
-            ? `Kl. ${p.kampKl} · ikke booket`
-            : p.status === "venteliste"
-              ? `Venteliste ${p.nr} · ${p.kampKl}`
-              : `Kl. ${p.kampKl}`}
-        </span>
+        <span className="block truncate tabular-nums opacity-80">Kl. {p.kampKl}</span>
+        {p.status !== "kamera" && (
+          <span
+            className={`block truncate font-semibold ${p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-red-700" : ""}`}
+          >
+            {p.status === "ubooket" ? "Mangler svar" : p.status === "fravalgt" ? "Bruger ikke VEO" : `Venteliste ${p.nr}`}
+          </span>
+        )}
       </>
     );
   return (
@@ -230,10 +228,12 @@ export default function UgePlan({
           kampKl: visKl(k.kl),
           orden: minutter(k.kl),
           kameraKl: null,
-          status: "ubooket",
+          status: k.fravalgt ? "fravalgt" : "ubooket",
           nr: null,
           ude: k.sted === "ude",
-          titel: `Ikke booket: ${k.hold} mod ${k.modstander} (${k.sted}) kl. ${visKl(k.kl)}. Tryk for at booke.`,
+          titel: k.fravalgt
+            ? `Bruger ikke VEO: ${k.hold} mod ${k.modstander} (${k.sted}) kl. ${visKl(k.kl)}${k.fravalgtAf ? `, valgt af ${k.fravalgtAf}` : ""}. Tryk for at ændre.`
+            : `Mangler svar: ${k.hold} mod ${k.modstander} (${k.sted}) kl. ${visKl(k.kl)}. Tryk for at booke eller vælge VEO fra.`,
           tryk: () => vaelgKamp(k),
         });
     return { dato, punkter };
@@ -437,8 +437,14 @@ export default function UgePlan({
         </span>
         {vaelgKamp && (
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm border border-slate-300 bg-slate-50" />
-            Kamp fra DBU, ikke booket
+            <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-white" />
+            Kamp fra DBU, mangler svar
+          </span>
+        )}
+        {vaelgKamp && (
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-sm border border-dashed border-slate-300 bg-slate-50" />
+            Bruger ikke VEO
           </span>
         )}
       </div>
