@@ -7,6 +7,7 @@ import { supabasePublic } from "@/lib/supabase-public";
 import { ipHash } from "@/features/lokalebooking/ip";
 import { danskTid } from "@/features/lokalebooking/regler";
 import { hentDag, hentHold } from "./data";
+import { maaSeTraenerside } from "./kun-traenerlogin";
 import {
   erHold,
   FOERSTE,
@@ -152,6 +153,9 @@ async function maaFortsaette(): Promise<boolean | null> {
 const FOR_MANGE = "Der er gemt mange bookinger fra dette netværk den seneste time. Prøv igen senere.";
 
 async function spaerret(): Promise<Svar | null> {
+  // Samme spærre som siderne: kaldet skal komme fra VEO-siden bag Trænerlogin.
+  if (!(await maaSeTraenerside()))
+    return { ok: false, fejl: "VEO-booking kan kun bruges via Trænerlogin på vejleboldklub.dk." };
   const ok = await maaFortsaette();
   if (ok === null) return { ok: false, fejl: GENERISK };
   if (!ok) return { ok: false, fejl: FOR_MANGE };
