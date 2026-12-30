@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
 import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoSide from "@/components/veobooking/veo-side";
@@ -29,7 +30,10 @@ export default async function VeoKalenderPage() {
     <main className="min-h-screen bg-white px-3 py-4 text-slate-950 sm:px-5 sm:py-6">
       <div className="mx-auto w-full max-w-5xl">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-700">Vejle Boldklub</p>
-        <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">VEO-kalender</h1>
+        <div className="mt-1 flex items-center gap-3">
+          <Image src="/veo-logo.png" alt="VEO" width={800} height={260} priority className="h-7 w-auto sm:h-8" />
+          <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">VEO-kalender</h1>
+        </div>
         <p className="mb-5 mt-1.5 text-sm leading-6 text-slate-600">
           Kampe, som klubbens hold har booket et af de to VEO-kameraer til.
         </p>

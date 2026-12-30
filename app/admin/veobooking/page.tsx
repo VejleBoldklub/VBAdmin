@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
 import { hentHold } from "@/features/veobooking/data";
 import HoldListe from "./hold-liste";
@@ -13,6 +14,7 @@ export default async function VeoBookingAdmin() {
 
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Holdenes fortrinsret">
+      <Image src="/veo-logo.png" alt="VEO" width={800} height={260} className="mt-4 h-8 w-auto" />
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
         Er begge VEO-kameraer optaget, går holdet øverst på listen forrest. De andre kommer på
         venteliste. Kun holdene her kan vælges, når trænerne booker på{" "}
