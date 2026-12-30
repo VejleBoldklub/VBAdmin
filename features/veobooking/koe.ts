@@ -1,4 +1,4 @@
-// Holdene, kameraerne og køen til Veo-kameraerne.
+// Holdene, kameraerne og køen til VEO-kameraerne.
 //
 // Filen har med vilje ingen importer: den bruges både af serverhandlingerne og
 // af kalenderen i browseren, og de to skal regne nøjagtig ens. Ellers kunne

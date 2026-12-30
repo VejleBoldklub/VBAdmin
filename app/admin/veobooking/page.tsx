@@ -2,7 +2,7 @@ import { AdminPageShell } from "@/components/admin-page-shell";
 import { hentHold } from "@/features/veobooking/data";
 import HoldListe from "./hold-liste";
 
-// Holdene til Veo-kameraerne og deres fortrinsret.
+// Holdene til VEO-kameraerne og deres fortrinsret.
 //
 // Ruten er dækket af proxy.ts. Handlingen kontrollerer derudover selv sin
 // adgang, se actions.ts.
@@ -14,7 +14,7 @@ export default async function VeoBookingAdmin() {
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Holdenes fortrinsret">
       <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-        Er begge Veo-kameraer optaget, går holdet øverst på listen forrest. De andre kommer på
+        Er begge VEO-kameraer optaget, går holdet øverst på listen forrest. De andre kommer på
         venteliste. Kun holdene her kan vælges, når trænerne booker på{" "}
         <a
           href="/veobooking"

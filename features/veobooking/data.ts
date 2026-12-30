@@ -2,7 +2,7 @@ import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { STANDARD_HOLD, type Sted, type VeoBooking } from "./koe";
 
-// Læsning af Veo-bookinger til de to sider.
+// Læsning af VEO-bookinger til de to sider.
 //
 // Modulet har med vilje ikke "use server": det returnerer navn og mobil, og et
 // "use server"-modul ville gøre hver eksport til et endepunkt, der kunne kaldes
@@ -68,7 +68,7 @@ export async function hentVeoBookinger(fra: string, medKontakt: boolean): Promis
       .limit(2000);
 
     if (error) {
-      console.error(`Kunne ikke hente Veo-bookinger: ${error.message}`);
+      console.error(`Kunne ikke hente VEO-bookinger: ${error.message}`);
       return { ok: false };
     }
     return {
@@ -76,7 +76,7 @@ export async function hentVeoBookinger(fra: string, medKontakt: boolean): Promis
       bookinger: ((data ?? []) as unknown as Raekke[]).map((r) => tilBooking(r, medKontakt)),
     };
   } catch (e) {
-    console.error(`Kunne ikke hente Veo-bookinger: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Kunne ikke hente VEO-bookinger: ${e instanceof Error ? e.message : String(e)}`);
     return { ok: false };
   }
 }
@@ -89,7 +89,7 @@ export async function hentDag(dato: string): Promise<VeoBooking[] | null> {
     .is("slettet", null)
     .eq("dato", dato);
   if (error) {
-    console.error(`Kunne ikke hente Veo-bookinger for ${dato}: ${error.message}`);
+    console.error(`Kunne ikke hente VEO-bookinger for ${dato}: ${error.message}`);
     return null;
   }
   return ((data ?? []) as unknown as Raekke[]).map((r) => tilBooking(r, true));
@@ -104,13 +104,13 @@ export async function hentHold(): Promise<string[]> {
       .select("navn")
       .order("raekkefoelge");
     if (error) {
-      console.error(`Kunne ikke hente Veo-hold: ${error.message}`);
+      console.error(`Kunne ikke hente VEO-hold: ${error.message}`);
       return [...STANDARD_HOLD];
     }
     const navne = ((data ?? []) as { navn: string }[]).map((r) => r.navn);
     return navne.length ? navne : [...STANDARD_HOLD];
   } catch (e) {
-    console.error(`Kunne ikke hente Veo-hold: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Kunne ikke hente VEO-hold: ${e instanceof Error ? e.message : String(e)}`);
     return [...STANDARD_HOLD];
   }
 }

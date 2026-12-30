@@ -19,7 +19,7 @@ import {
   type VeoBooking,
 } from "./koe";
 
-// Oprettelse, rettelse og sletning af Veo-bookinger fra trænersiden.
+// Oprettelse, rettelse og sletning af VEO-bookinger fra trænersiden.
 //
 // Siden ligger i en iframe bag klubbens Trænerlogin, men adressen er ikke
 // hemmelig, og hver funktion her er et endepunkt, der kan kaldes direkte. Derfor
@@ -139,12 +139,12 @@ async function maaFortsaette(): Promise<boolean | null> {
       p_maks: MAKS_PR_TIME,
     });
     if (error) {
-      console.error(`Kunne ikke registrere Veo-forsøg: ${error.message}`);
+      console.error(`Kunne ikke registrere VEO-forsøg: ${error.message}`);
       return null;
     }
     return data !== false;
   } catch (e) {
-    console.error(`Kunne ikke registrere Veo-forsøg: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`Kunne ikke registrere VEO-forsøg: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }
@@ -197,7 +197,7 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
       .is("slettet", null)
       .select("id");
     if (error) {
-      console.error(`Kunne ikke rette Veo-booking ${id}: ${error.message}`);
+      console.error(`Kunne ikke rette VEO-booking ${id}: ${error.message}`);
       return { ok: false, fejl: GENERISK };
     }
     if (!data?.length)
@@ -208,7 +208,7 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
 
   const { data, error } = await supabaseAdmin.from("veo_bookinger").insert(r).select("id").single();
   if (error || !data) {
-    console.error(`Kunne ikke oprette Veo-booking: ${error?.message}`);
+    console.error(`Kunne ikke oprette VEO-booking: ${error?.message}`);
     return { ok: false, fejl: GENERISK };
   }
   revalidatePath(STI);
@@ -237,7 +237,7 @@ export async function importerVeoKampe(kampe: unknown): Promise<Svar> {
 
   const { error } = await supabaseAdmin.from("veo_bookinger").insert(raekker);
   if (error) {
-    console.error(`Kunne ikke importere Veo-kampe: ${error.message}`);
+    console.error(`Kunne ikke importere VEO-kampe: ${error.message}`);
     return { ok: false, fejl: GENERISK };
   }
   revalidatePath(STI);
@@ -259,7 +259,7 @@ export async function sletVeoBooking(id: unknown): Promise<Svar> {
     .is("slettet", null)
     .select("hold,modstander");
   if (error) {
-    console.error(`Kunne ikke slette Veo-booking ${id}: ${error.message}`);
+    console.error(`Kunne ikke slette VEO-booking ${id}: ${error.message}`);
     return { ok: false, fejl: "Bookingen kunne ikke slettes. Prøv igen." };
   }
   revalidatePath(STI);

@@ -1,4 +1,4 @@
--- Veo-booking: holdene og deres fortrinsret, redigeret i Admin.
+-- VEO-booking: holdene og deres fortrinsret, redigeret i Admin.
 --
 -- Køres én gang i Supabase' SQL Editor efter supabase/veobooking.sql. Kan køres
 -- igen uden at overskrive en rækkefølge, der er rettet i Admin.

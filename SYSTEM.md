@@ -211,9 +211,9 @@ Databasefunktionen `slet_egen_booking` bruges ikke. Fordi id'et nu står i kalen
 
 Endnu ikke bygget: svarheaderne der tillader indlejring fra klubbens domæne.
 
-## 7a. Veo-booking
+## 7a. VEO-booking
 
-Klubbens to Veo-kameraer bookes af trænerne. Modulet bygger på Jan Neergaards prototype og erstatter den.
+Klubbens to VEO-kameraer bookes af trænerne. Modulet bygger på Jan Neergaards prototype og erstatter den.
 
 Ruter, begge uden login og uden for adminlayoutet:
 

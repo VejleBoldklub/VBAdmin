@@ -3,7 +3,7 @@ import { danskTid } from "@/features/lokalebooking/regler";
 import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoSide from "@/components/veobooking/veo-side";
 
-// Trænernes bookingside til klubbens to Veo-kameraer.
+// Trænernes bookingside til klubbens to VEO-kameraer.
 //
 // Vises i en iframe på klubbens hjemmeside bag Trænerlogin, ligesom
 // lokalebookingen. Siden tegner derfor hverken logo eller adminskal. Adressen er
@@ -16,7 +16,7 @@ import VeoSide from "@/components/veobooking/veo-side";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Book et Veo-kamera · Vejle Boldklub",
+  title: "Book et VEO-kamera · Vejle Boldklub",
   robots: { index: false, follow: false },
 };
 
@@ -35,7 +35,7 @@ export default async function VeoBookingPage() {
   return (
     <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
       <div className="mx-auto w-full max-w-6xl">
-        <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et Veo-kamera</h1>
+        <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et VEO-kamera</h1>
         <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold} kunneIkkeLaese={!r.ok} />
       </div>
     </main>

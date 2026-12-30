@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { kraevAdgang } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
-// Gemmer holdene og deres fortrinsret til Veo-kameraerne.
+// Gemmer holdene og deres fortrinsret til VEO-kameraerne.
 //
 // Kontrollerer selv adgangen: en server action kan kaldes fra enhver rute i
-// appen, også de offentlige Veo-sider.
+// appen, også de offentlige VEO-sider.
 
 export type GemSvar = { ok: true } | { ok: false; fejl: string };
 
@@ -32,20 +32,20 @@ export async function gemVeoHold(raa: unknown): Promise<GemSvar> {
     .from("veo_hold")
     .upsert(navne.map((navn, i) => ({ navn, raekkefoelge: i + 1 })), { onConflict: "navn" });
   if (fejlGem) {
-    console.error(`Kunne ikke gemme Veo-hold: ${fejlGem.message}`);
+    console.error(`Kunne ikke gemme VEO-hold: ${fejlGem.message}`);
     return { ok: false, fejl: "Holdene kunne ikke gemmes. Prøv igen." };
   }
 
   const { data: alle, error: fejlLaes } = await supabaseAdmin.from("veo_hold").select("navn");
   if (fejlLaes) {
-    console.error(`Kunne ikke læse Veo-hold: ${fejlLaes.message}`);
+    console.error(`Kunne ikke læse VEO-hold: ${fejlLaes.message}`);
     return { ok: false, fejl: "Holdene blev gemt, men gamle hold kunne ikke fjernes. Prøv igen." };
   }
   const fjern = ((alle ?? []) as { navn: string }[]).map((r) => r.navn).filter((n) => !navne.includes(n));
   if (fjern.length) {
     const { error } = await supabaseAdmin.from("veo_hold").delete().in("navn", fjern);
     if (error) {
-      console.error(`Kunne ikke fjerne Veo-hold: ${error.message}`);
+      console.error(`Kunne ikke fjerne VEO-hold: ${error.message}`);
       return { ok: false, fejl: "Holdene blev gemt, men gamle hold kunne ikke fjernes. Prøv igen." };
     }
   }
