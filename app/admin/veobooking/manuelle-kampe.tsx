@@ -116,25 +116,27 @@ export default function ManuelleKampe({
   };
 
   const usikre = manuelle.filter((k) => k.muligDublet);
+  const egne = manuelle.filter((k) => !k.banebooking);
 
   return (
     <section className="mt-10 grid gap-5 border-t border-slate-200 pt-6">
       <div>
         <h2 className="text-lg font-bold tracking-tight text-slate-950">Kampe, der ikke står hos DBU</h2>
         <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-          Fx træningskampe og turneringer. De står i kalenderen ligesom DBU&apos;s kampe, også for hold, hvis kampe ellers
-          ikke vises. Nattens hentning fra DBU ændrer dem ikke.
+          Kampe hjemme i VB Parken hentes også fra klubbens banebooking. Skriv kun kampe ind her, der hverken står hos DBU
+          eller i banebookingen, fx udekampe, der er træningskampe. De står i kalenderen ligesom DBU&apos;s kampe, også
+          for hold, hvis kampe ellers ikke vises. Nattens hentning ændrer dem ikke.
         </p>
       </div>
 
       {usikre.length > 0 && (
         <div className="grid gap-2 rounded-xl border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900" role="status">
           <p className="font-bold">Mulige dubletter</p>
-          <p className="text-xs">DBU har fået en kamp samme dag for samme hold. Er det den samme kamp?</p>
+          <p className="text-xs">DBU har en kamp samme dag for samme hold. Er det den samme kamp?</p>
           {usikre.map((k) => (
             <div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 pt-2">
               <span>
-                <strong>{k.hold}</strong>, {kortDag(k.dato)}: din kamp mod {k.modstander} kl. {visKl(k.kl)} / DBU: mod{" "}
+                <strong>{k.hold}</strong>, {kortDag(k.dato)}: {k.banebooking ? "banebooking" : "din kamp"} mod {k.modstander} kl. {visKl(k.kl)} / DBU: mod{" "}
                 {k.muligDublet!.modstander} kl. {visKl(k.muligDublet!.kl)} ({k.muligDublet!.sted})
               </span>
               <span className="flex gap-2">
@@ -247,7 +249,7 @@ export default function ManuelleKampe({
         </p>
       )}
 
-      {manuelle.length > 0 && (
+      {egne.length > 0 && (
         <div className="max-w-3xl overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
@@ -260,7 +262,7 @@ export default function ManuelleKampe({
               </tr>
             </thead>
             <tbody>
-              {manuelle.map((k) => (
+              {egne.map((k) => (
                 <tr key={k.id} className="border-t border-slate-100">
                   <td className="whitespace-nowrap px-3 py-2">{kortDag(k.dato)}</td>
                   <td className="whitespace-nowrap px-3 py-2">

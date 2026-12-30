@@ -3,8 +3,9 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { danskTid } from "@/features/lokalebooking/regler";
 import { hentDage, hentHold, hentIndstillinger } from "./data";
 import { holdFor, hentDbuKampe, type VeoKamp } from "./dbu";
-import { klampet, minutter, sammeModstander, visKl, type VeoBooking } from "./koe";
-import { langDatoKl, mailOmAendringer, sendVeoMail } from "./mail";
+import { banekampe, hentBanebooking } from "./banebooking";
+import { klampet, minutter, pladser, sammeModstander, visKl, type VeoBooking } from "./koe";
+import { langDatoKl, mailOmAendringer, mailVeoAnsvarlige, sendVeoMail } from "./mail";
 
 // Henter kampene fra DBU og holder veo_kampe og de bookinger, der hører til en
 // kamp, i takt med DBU's kampprogram.
@@ -20,6 +21,12 @@ import { langDatoKl, mailOmAendringer, sendVeoMail } from "./mail";
 //   kan være en fejl hos DBU, og træneren ved bedst.
 // - Hentningen kan højst køre hver tiende minut, så adressen ikke kan bruges
 //   til at sende mange forespørgsler til DBU.
+// - Bagefter hentes kampene fra klubbens banebooking (se banebooking.ts) på
+//   samme måde. De gemmes med kilde = 'banebooking'. Står en kamp også hos
+//   DBU, gælder DBU's, og banebookingens springes over eller lægges sammen med
+//   den. Er det ikke sikkert, får Admin den at afgøre.
+// - Konflikter og fejl (en flyttet booking mister kameraet, en kamp forsvinder,
+//   en kilde kan ikke hentes) mailes til VEO-adressen og holdets ansvarlige.
 
 const DAGE_FREM = 240;
 const MIN_INTERVAL_MS = 10 * 60_000;
@@ -37,7 +44,7 @@ type Gemt = { id: string; dato: string; kl: string | null; forsvundet: string | 
 async function gemStatus(tekst: string) {
   await supabaseAdmin
     .from("veo_indstillinger")
-    .upsert({ id: 1, kampe_hentet: new Date().toISOString(), kampe_status: tekst.slice(0, 300) });
+    .upsert({ id: 1, kampe_hentet: new Date().toISOString(), kampe_status: tekst.slice(0, 600) });
 }
 
 export async function synkroniserKampe(tvungen = false): Promise<SyncResultat> {
@@ -65,6 +72,7 @@ export async function synkroniserKampe(tvungen = false): Promise<SyncResultat> {
     .from("veo_kampe")
     .select("id,dato,kl,forsvundet")
     .eq("manuel", false)
+    .eq("kilde", "dbu")
     .gte("dato", iDag);
   if (fejlLaes) {
     const tekst = `Kunne ikke læse gemte kampe: ${fejlLaes.message}`;
@@ -98,14 +106,15 @@ export async function synkroniserKampe(tvungen = false): Promise<SyncResultat> {
     await supabaseAdmin.from("veo_kampe").update({ forsvundet: nu }).in("id", vaek.map((g) => g.id));
   }
 
-  const flytninger = await flytBookinger(flyttet, gamle, hold, ind.fristDage, ind.svarTil);
-  const aflyste = await meldForsvundne(vaek, ind.svarTil);
+  const flytninger = await flytBookinger(flyttet, gamle, hold, ind.fristDage, ind.svarTil, "DBU");
+  const aflyste = await meldForsvundne(vaek, ind.svarTil, "DBU");
   const { samlet, usikre } = await samlDubletter(kampe, iDag);
+  const bane = await synkBanebooking(kampe, iDag, hold, ind.fristDage, ind.svarTil, ind.kampeStatus);
 
   const dubletTekst =
     (samlet ? ` ${samlet} ${samlet === 1 ? "kamp" : "kampe"} skrevet ind i Admin er lagt sammen med DBU's.` : "") +
     (usikre ? ` ${usikre} ${usikre === 1 ? "kamp" : "kampe"} kan være dubletter: se nederst på Kalender i Admin.` : "");
-  const tekst = `${kampe.length} kampe hentet. ${flytninger} ${flytninger === 1 ? "booking" : "bookinger"} flyttet med kampen. ${aflyste} ${aflyste === 1 ? "booking" : "bookinger"} til en kamp, der ikke længere står hos DBU.${dubletTekst}`;
+  const tekst = `${kampe.length} kampe hentet. ${flytninger} ${flytninger === 1 ? "booking" : "bookinger"} flyttet med kampen. ${aflyste} ${aflyste === 1 ? "booking" : "bookinger"} til en kamp, der ikke længere står hos DBU.${dubletTekst} ${bane}`;
   await gemStatus(tekst);
   return { ok: true, tekst };
 }
@@ -146,7 +155,8 @@ async function flytBookinger(
   gamle: Map<string, Gemt>,
   hold: readonly string[],
   fristDage: number,
-  svarTil: string | null
+  svarTil: string | null,
+  kilde: Kilde
 ): Promise<number> {
   const bookinger = await bookingerTil(flyttet.map((k) => k.id));
   if (!bookinger.length) return 0;
@@ -176,6 +186,18 @@ async function flytBookinger(
     const { error } = await supabaseAdmin.from("veo_bookinger").update(ret).eq("id", b.id);
     if (error) {
       console.error(`Kunne ikke flytte VEO-booking ${b.id}: ${error.message}`);
+      await mailVeoAnsvarlige(
+        b.hold,
+        {
+          emne: `VEO: ${b.hold} mod ${b.modstander} kunne ikke flyttes`,
+          overskrift: "En booking kunne ikke flyttes med kampen",
+          linjer: [
+            `${b.hold}s kamp mod ${b.modstander} er flyttet ${KILDE[kilde].af} til ${langDatoKl(k.dato, k.kl)}, men VEO-bookingen kunne ikke flyttes med og står stadig ${langDatoKl(b.dato, b.start)}.`,
+            "Ret eller slet bookingen i kalenderen.",
+          ],
+        },
+        svarTil,
+      );
       continue;
     }
     antal++;
@@ -187,36 +209,58 @@ async function flytBookinger(
     await sendVeoMail(
       b,
       {
-        emne: `VEO: ${b.hold} mod ${b.modstander} er flyttet af DBU`,
+        emne: `VEO: ${b.hold} mod ${b.modstander} er flyttet ${KILDE[kilde].af}`,
         overskrift: "Kampen er flyttet",
         linjer: [
-          `DBU har flyttet ${b.hold}s kamp mod ${b.modstander} til ${langDatoKl(ny.dato, ny.kl!)}.`,
+          `${b.hold}s kamp mod ${b.modstander} er flyttet ${KILDE[kilde].af} til ${langDatoKl(ny.dato, ny.kl!)}.`,
           `Jeres VEO-booking er flyttet med og gælder nu kl. ${tid}. Tjek i kalenderen, om I stadig har et kamera.`,
         ],
       },
       svarTil
     );
   }
-  if (foer && efter)
+  if (foer && efter) {
     await mailOmAendringer(foer, efter, new Set(flyttede.map((f) => f.b.id)), hold, fristDage, svarTil);
+    // Konflikt: bookingen har mistet kameraet ved flytningen.
+    for (const { b, ny, tid } of flyttede) {
+      const p = pladser(efter.get(ny.dato) ?? [], hold, fristDage).get(b.id);
+      if (!p?.venteliste) continue;
+      await mailVeoAnsvarlige(
+        b.hold,
+        {
+          emne: `VEO-konflikt: ${b.hold} mod ${b.modstander} har intet kamera efter flytning`,
+          overskrift: "Konflikt efter en flyttet kamp",
+          linjer: [
+            `${b.hold}s kamp mod ${b.modstander} er flyttet ${KILDE[kilde].af} til ${langDatoKl(ny.dato, ny.kl!)}. Bookingen er flyttet med (kl. ${tid}), men begge kameraer er optaget på det tidspunkt, så den står nu på venteliste.`,
+            "Find en løsning i kalenderen, fx ved at tale med de hold, der har kameraerne.",
+          ],
+        },
+        svarTil,
+      );
+    }
+  }
   return antal;
 }
 
-async function meldForsvundne(vaek: Gemt[], svarTil: string | null): Promise<number> {
+type Kilde = "DBU" | "banebooking";
+const KILDE: Record<Kilde, { af: string; i: string }> = {
+  DBU: { af: "af DBU", i: "i DBU's kampprogram" },
+  banebooking: { af: "i klubbens banebooking", i: "i klubbens banebooking" },
+};
+
+async function meldForsvundne(vaek: Gemt[], svarTil: string | null, kilde: Kilde): Promise<number> {
   const bookinger = await bookingerTil(vaek.map((g) => g.id));
   for (const b of bookinger) {
-    await sendVeoMail(
-      b,
-      {
-        emne: `VEO: ${b.hold} mod ${b.modstander} står ikke længere hos DBU`,
-        overskrift: "Kampen er væk fra DBU's kampprogram",
-        linjer: [
-          `${b.hold}s kamp mod ${b.modstander} står ikke længere i DBU's kampprogram. Den kan være aflyst eller flyttet til et nyt kampnummer.`,
-          "Jeres VEO-booking står der stadig. Slet den i kalenderen, hvis kampen er aflyst, så kameraet bliver ledigt.",
-        ],
-      },
-      svarTil
-    );
+    const i = {
+      emne: `VEO: ${b.hold} mod ${b.modstander} står ikke længere ${KILDE[kilde].i}`,
+      overskrift: `Kampen er væk ${kilde === "DBU" ? "fra DBU's kampprogram" : "fra banebookingen"}`,
+      linjer: [
+        `${b.hold}s kamp mod ${b.modstander} ${langDatoKl(b.dato, b.kampStart ?? b.start)} står ikke længere ${KILDE[kilde].i}. Den kan være aflyst eller flyttet til et nyt kampnummer.`,
+        "VEO-bookingen står der stadig. Slet den i kalenderen, hvis kampen er aflyst, så kameraet bliver ledigt.",
+      ],
+    };
+    await sendVeoMail(b, i, svarTil);
+    await mailVeoAnsvarlige(b.hold, i, svarTil);
   }
   return bookinger.length;
 }
@@ -347,4 +391,149 @@ async function samlDubletter(kampe: VeoKamp[], iDag: string): Promise<{ samlet: 
     }
   }
   return { samlet, usikre };
+}
+
+// Kampene fra klubbens banebooking. Køres efter DBU's, så de kan sammenlignes.
+// Returnerer en sætning til status i Admin.
+async function synkBanebooking(
+  dbu: VeoKamp[],
+  iDag: string,
+  hold: readonly string[],
+  fristDage: number,
+  svarTil: string | null,
+  forrigeStatus: string | null,
+): Promise<string> {
+  let alle: (VeoKamp & { slut: string | null })[];
+  try {
+    alle = banekampe(await hentBanebooking(), hold).filter((k) => k.dato >= iDag);
+  } catch (e) {
+    const grund = e instanceof Error ? e.message : String(e);
+    console.error(`Kunne ikke hente banebooking: ${grund}`);
+    // Én mail, når det går galt, ikke hver nat, til det virker igen.
+    if (!forrigeStatus?.includes("Banebooking kunne ikke hentes"))
+      await mailVeoAnsvarlige(
+        null,
+        {
+          emne: "VEO: kampene fra banebookingen kunne ikke hentes",
+          overskrift: "Banebookingen kunne ikke hentes",
+          linjer: [
+            `VBAdmin kunne ikke læse kampene fra klubbens banebooking på vejleboldklub.dk: ${grund}`,
+            "Kampene fra DBU er hentet som normalt. Træningskampe i VB Parken kommer ikke med, før det virker igen. Siden \"Banebooking VEO\" under \"Det sker i VB Parken\" må ikke slettes eller lukkes.",
+          ],
+        },
+        svarTil,
+      );
+    return `Banebooking kunne ikke hentes: ${grund}`.slice(0, 120);
+  }
+
+  const min = (kl: string) => minutter(kl.slice(0, 5));
+  // Samme hold og dag i VB Parken, højst en time imellem: DBU's kamp gælder.
+  const sikker = (b: VeoKamp, k: VeoKamp) =>
+    k.hold === b.hold && k.dato === b.dato && k.sted === "hjemme" && !!k.kl && Math.abs(min(k.kl) - min(b.kl!)) <= 60;
+  const dublet = new Map<string, VeoKamp>();
+  const usikker = new Map<string, VeoKamp>();
+  for (const b of alle) {
+    const k = dbu.find((x) => sikker(b, x));
+    if (k) dublet.set(b.id, k);
+    else {
+      const u = dbu.find((x) => x.hold === b.hold && x.dato === b.dato);
+      if (u) usikker.set(b.id, u);
+    }
+  }
+
+  const { data: gamleData, error } = await supabaseAdmin
+    .from("veo_kampe")
+    .select("id,dato,kl,forsvundet,mulig_dublet,fravalgt,fravalgt_af")
+    .eq("kilde", "banebooking")
+    .gte("dato", iDag);
+  if (error) {
+    console.error(`Kunne ikke læse kampe fra banebooking: ${error.message}`);
+    return `Banebooking kunne ikke gemmes: ${error.message}`.slice(0, 120);
+  }
+  type G = Gemt & { mulig_dublet: string | null; fravalgt: string | null; fravalgt_af: string | null };
+  const gamle = new Map(((gamleData ?? []) as G[]).map((g) => [g.id, g]));
+  const iListen = new Set(alle.map((b) => b.id));
+
+  // Kendte kampe, som DBU nu også har: lægges sammen med DBU's. Rækken bliver
+  // stående som "samme:<DBU-kamp>" og forsvundet, så den ikke kommer igen
+  // næste nat. Det samme sker, når Admin vælger "Samme kamp".
+  const nu = new Date().toISOString();
+  const lagtSammen = (b: VeoKamp) => {
+    const m = gamle.get(b.id)?.mulig_dublet;
+    return !!m?.startsWith("samme:") && dbu.some((k) => k.id === m.slice(6));
+  };
+  let samlet = 0;
+  for (const [id, k] of dublet) {
+    const g = gamle.get(id);
+    if (!g || g.mulig_dublet?.startsWith("samme:")) continue;
+    const [{ data: egen }, { data: deres }] = await Promise.all([
+      supabaseAdmin.from("veo_bookinger").select("id").eq("kamp_id", id).is("slettet", null),
+      supabaseAdmin.from("veo_bookinger").select("id").eq("kamp_id", k.id).is("slettet", null),
+    ]);
+    if (egen?.length && deres?.length) {
+      // Begge er booket. Admin afgør det.
+      dublet.delete(id);
+      usikker.set(id, k);
+      continue;
+    }
+    if (egen?.length) {
+      const { error: e1 } = await supabaseAdmin
+        .from("veo_bookinger")
+        .update({ kamp_id: k.id, aendret: new Date().toISOString() })
+        .eq("kamp_id", id)
+        .is("slettet", null);
+      if (e1) {
+        console.error(`Kunne ikke flytte booking til DBU-kamp ${k.id}: ${e1.message}`);
+        dublet.delete(id);
+        continue;
+      }
+    }
+    if (g.fravalgt)
+      await supabaseAdmin
+        .from("veo_kampe")
+        .update({ fravalgt: g.fravalgt, fravalgt_af: g.fravalgt_af })
+        .eq("id", k.id)
+        .is("fravalgt", null);
+    await supabaseAdmin.from("veo_kampe").update({ mulig_dublet: `samme:${k.id}`, forsvundet: nu }).eq("id", id);
+    samlet++;
+  }
+
+  const nye = alle.filter((b) => !dublet.has(b.id) && !lagtSammen(b));
+  const flyttet = nye.filter((b) => {
+    const g = gamle.get(b.id);
+    return g && (g.dato !== b.dato || (g.kl?.slice(0, 5) ?? null) !== b.kl);
+  });
+  const vaek = [...gamle.values()].filter((g) => !iListen.has(g.id) && !g.forsvundet);
+
+  if (nye.length) {
+    const { error: e2 } = await supabaseAdmin.from("veo_kampe").upsert(
+      nye.map(({ slut, ...b }) => {
+        const u = usikker.get(b.id);
+        const gml = gamle.get(b.id)?.mulig_dublet ?? null;
+        // "To kampe" fra Admin står ved magt for den samme DBU-kamp.
+        const mulig = u ? (gml === `nej:${u.id}` ? gml : u.id) : null;
+        return { ...b, kl_slut: slut, kilde: "banebooking", mulig_dublet: mulig, forsvundet: null, hentet: nu };
+      }),
+      { onConflict: "id" },
+    );
+    if (e2) {
+      console.error(`Kunne ikke gemme kampe fra banebooking: ${e2.message}`);
+      return `Banebooking kunne ikke gemmes: ${e2.message}`.slice(0, 120);
+    }
+  }
+  if (vaek.length)
+    await supabaseAdmin.from("veo_kampe").update({ forsvundet: nu }).in("id", vaek.map((g) => g.id));
+
+  const flytninger = await flytBookinger(flyttet, gamle, hold, fristDage, svarTil, "banebooking");
+  const aflyste = await meldForsvundne(vaek, svarTil, "banebooking");
+  const aabne = nye.filter((b) => usikker.has(b.id) && gamle.get(b.id)?.mulig_dublet !== `nej:${usikker.get(b.id)!.id}`).length;
+  return (
+    `Banebooking: ${nye.length} ${nye.length === 1 ? "kamp" : "kampe"} hentet` +
+    (dublet.size ? `, ${dublet.size} stod også hos DBU` : "") +
+    (samlet ? ` (${samlet} lagt sammen)` : "") +
+    (flytninger ? `, ${flytninger} ${flytninger === 1 ? "booking" : "bookinger"} flyttet med` : "") +
+    (aflyste ? `, ${aflyste} ${aflyste === 1 ? "booking" : "bookinger"} til en kamp, der er væk` : "") +
+    (aabne ? `, ${aabne} kan være dubletter: se Kalender i Admin` : "") +
+    "."
+  );
 }

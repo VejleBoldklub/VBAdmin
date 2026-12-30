@@ -295,13 +295,16 @@ export type ManuelKamp = {
   modstander: string;
   // En kamp fra DBU, som nattens hentning mener kan være den samme.
   muligDublet: KalenderKamp | null;
+  // Fra klubbens banebooking, ikke skrevet ind i Admin. Vises kun, når den kan
+  // være en dublet, og kan ikke rettes her.
+  banebooking: boolean;
 };
 
 export async function hentManuelleKampe(fra: string): Promise<ManuelKamp[]> {
   const { data, error } = await supabaseAdmin
     .from("veo_kampe")
-    .select("id,hold,dato,kl,kl_slut,sted,modstander,mulig_dublet")
-    .eq("manuel", true)
+    .select("id,hold,dato,kl,kl_slut,sted,modstander,mulig_dublet,kilde")
+    .or("manuel.eq.true,and(kilde.eq.banebooking,mulig_dublet.not.is.null)")
     .is("forsvundet", null)
     .gte("dato", fra)
     .order("dato")
@@ -320,9 +323,10 @@ export async function hentManuelleKampe(fra: string): Promise<ManuelKamp[]> {
     sted: Sted;
     modstander: string;
     mulig_dublet: string | null;
+    kilde: string | null;
   };
-  const raekker = (data ?? []) as R[];
-  const aaben = (x: string | null) => (x && !x.startsWith("nej:") ? x : null);
+  const aaben = (x: string | null) => (x && !x.startsWith("nej:") && !x.startsWith("samme:") ? x : null);
+  const raekker = ((data ?? []) as R[]).filter((r) => r.kilde !== "banebooking" || aaben(r.mulig_dublet));
   const dubletIder = raekker.map((r) => aaben(r.mulig_dublet)).filter((x): x is string => !!x);
   const dubletter = new Map<string, KalenderKamp>();
   if (dubletIder.length) {
@@ -342,6 +346,7 @@ export async function hentManuelleKampe(fra: string): Promise<ManuelKamp[]> {
     sted: r.sted,
     modstander: r.modstander,
     muligDublet: aaben(r.mulig_dublet) ? (dubletter.get(r.mulig_dublet!) ?? null) : null,
+    banebooking: r.kilde === "banebooking",
   }));
 }
 

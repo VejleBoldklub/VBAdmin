@@ -135,6 +135,7 @@ export async function hentVeoKampeNu(): Promise<GemSvar & { tekst?: string }> {
 
 const KL = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MANUEL_ID = /^m-[0-9a-f-]{36}$/;
+const BANE_ID = /^bb-\d+$/;
 
 function plusDage(dato: string, dage: number): string {
   const d = new Date(`${dato}T00:00:00Z`);
@@ -227,16 +228,17 @@ export async function sletManuelKamp(id: unknown): Promise<GemSvar> {
 export async function afgoerVeoDublet(id: unknown, valg: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
     return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
-  if (typeof id !== "string" || !MANUEL_ID.test(id) || (valg !== "saml" && valg !== "behold"))
+  if (typeof id !== "string" || !(MANUEL_ID.test(id) || BANE_ID.test(id)) || (valg !== "saml" && valg !== "behold"))
     return { ok: false, fejl: "Kampen kunne ikke findes." };
   const { data: m } = await supabaseAdmin
     .from("veo_kampe")
     .select("id,mulig_dublet,fravalgt,fravalgt_af")
     .eq("id", id)
-    .eq("manuel", true)
+    .eq(BANE_ID.test(id) ? "kilde" : "manuel", BANE_ID.test(id) ? "banebooking" : true)
     .maybeSingle();
   const mk = m as { id: string; mulig_dublet: string | null; fravalgt: string | null; fravalgt_af: string | null } | null;
-  if (!mk?.mulig_dublet || mk.mulig_dublet.startsWith("nej:")) return { ok: false, fejl: "Kampen er allerede afgjort. Genindlæs siden." };
+  if (!mk?.mulig_dublet || mk.mulig_dublet.startsWith("nej:") || mk.mulig_dublet.startsWith("samme:"))
+    return { ok: false, fejl: "Kampen er allerede afgjort. Genindlæs siden." };
 
   if (valg === "behold") {
     // Mærket fjernes. Hentningen sætter det ikke igen for samme DBU-kamp.
@@ -266,7 +268,14 @@ export async function afgoerVeoDublet(id: unknown, valg: unknown): Promise<GemSv
       .update({ fravalgt: mk.fravalgt, fravalgt_af: mk.fravalgt_af })
       .eq("id", dbu)
       .is("fravalgt", null);
-  await supabaseAdmin.from("veo_kampe").delete().eq("id", id);
+  // En kamp fra banebookingen bliver stående som lagt sammen, så nattens
+  // hentning ikke opretter den igen.
+  if (BANE_ID.test(id))
+    await supabaseAdmin
+      .from("veo_kampe")
+      .update({ mulig_dublet: `samme:${dbu}`, forsvundet: new Date().toISOString() })
+      .eq("id", id);
+  else await supabaseAdmin.from("veo_kampe").delete().eq("id", id);
   opdater();
   return { ok: true };
 }
@@ -276,7 +285,7 @@ export async function afgoerVeoDublet(id: unknown, valg: unknown): Promise<GemSv
 export async function visVeoKamp(id: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
     return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
-  if (typeof id !== "string" || !/^(\d+_\d+|m-[0-9a-f-]{36})$/.test(id)) return { ok: false, fejl: "Kampen kunne ikke findes." };
+  if (typeof id !== "string" || !/^(\d+_\d+|m-[0-9a-f-]{36}|bb-\d+)$/.test(id)) return { ok: false, fejl: "Kampen kunne ikke findes." };
   const { data, error } = await supabaseAdmin.from("veo_kampe").update({ vis_altid: true }).eq("id", id).select("id");
   if (error || !data?.length) return { ok: false, fejl: "Kampen kunne ikke vises. Prøv igen." };
   opdater();
