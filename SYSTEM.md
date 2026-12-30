@@ -215,10 +215,10 @@ Endnu ikke bygget: svarheaderne der tillader indlejring fra klubbens domæne.
 
 Klubbens to VEO-kameraer bookes af trænerne. Modulet bygger på Jan Neergaards prototype og erstatter den.
 
-Ruter, begge uden login og uden for adminlayoutet:
+Ruter, begge uden for adminlayoutet og kun indlejret bag Trænerlogin:
 
-- `/veobooking` — trænernes side, vist i en iframe på klubbens hjemmeside bag Trænerlogin. Booking, ret, slet og import af et helt kampprogram kopieret fra KampKlar på mit.dbu.
-- `/veobooking/kalender` — offentlig kalender til at dele på Facebook. Kun til at se.
+- `/veobooking` — trænernes side, vist i en iframe på klubbens hjemmeside bag Trænerlogin. Siden vises kun indlejret på vejleboldklub.dk (frame-ancestors + Sec-Fetch-Dest) eller for en VBAdmin-bruger med adgang til VEO-booking. Åbnes linket direkte, vises en henvisning til Trænerlogin. Det er en spærre mod at dele og åbne linket, ikke et login: se `features/veobooking/kun-traenerlogin.ts`. Booking, ret, slet og import af et helt kampprogram kopieret fra KampKlar på mit.dbu.
+- `/veobooking/kalender` — kalender kun til at se, delt i trænernes lukkede Facebook-gruppe. Bag Trænerlogin på samme måde som bookingsiden.
 
 Regler:
 
@@ -227,7 +227,7 @@ Regler:
 - Alle på trænersiden kan rette og slette alle bookinger. Sletning er blød (`slettet`), og kan fortrydes i et kvarter.
 - Holdene og deres rækkefølge ligger i tabellen `veo_hold` og rettes i Admin under `/admin/veobooking` (modulnøgle `veobooking`). Rækkefølgen gælder med det samme, også for eksisterende bookinger. Et fjernet hold kan ikke vælges, og dets bookinger kommer bagerst i køen. Kan tabellen ikke læses, bruges standardlisten i `koe.ts`. Skemaet ligger i `supabase/veobooking-hold.sql`.
 
-Persondata: trænersiden viser navn og mobil på den, der har booket, så holdene kan finde hinanden. Den offentlige kalender henter dem slet ikke fra databasen. Der gemmes ingen e-mailadresse. Klubbens hjemmeside fortæller ikke iframen, hvem der er logget ind, så navn og mobil huskes i stedet i brugerens egen browser.
+Persondata: trænersiden viser navn og mobil på den, der har booket, så holdene kan finde hinanden. Kalenderen henter dem slet ikke fra databasen. Der gemmes ingen e-mailadresse. Klubbens hjemmeside fortæller ikke iframen, hvem der er logget ind, så navn og mobil huskes i stedet i brugerens egen browser.
 
 Al læsning og skrivning sker med service_role fra `features/veobooking/`. Tabellen `veo_bookinger` har rækkesikkerhed uden policies, så anon-nøglen intet kan. Handlingerne kontrollerer selv alt input og tælles pr. IP i en spand for sig. Skemaet ligger i `supabase/veobooking.sql`.
 

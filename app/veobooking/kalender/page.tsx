@@ -2,26 +2,27 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
 import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
+import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
+import KunTraenerlogin from "@/components/veobooking/kun-traenerlogin";
 import VeoSide from "@/components/veobooking/veo-side";
 
-// Offentlig kalender over VEO-bookingerne, til at dele på klubbens Facebook.
+// Kalender over VEO-bookingerne, kun til at se. Deles i trænernes lukkede
+// Facebook-gruppe og vises, ligesom bookingsiden, kun indlejret bag Trænerlogin
+// på klubbens hjemmeside. Se features/veobooking/kun-traenerlogin.ts.
 //
-// Kun til at se: ingen formular og ingen knapper. Og vigtigere: navn og mobil
-// hentes slet ikke fra databasen her, så de findes hverken i teksten eller i
-// sidens data. Siden viser hold, modstander, hjemme/ude og tider.
-//
-// Hvem der kan rette, afgøres ikke af denne side. Handlingerne i
-// features/veobooking/handlinger.ts er endepunkter for sig, men siden her
-// hverken viser eller kalder dem.
+// Navn og mobil hentes ikke her. Siden viser hold, modstander, hjemme/ude og
+// tider.
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "VEO-kalender · Vejle Boldklub",
-  description: "Kampe, som Vejle Boldklubs hold filmer med VEO-kameraerne.",
+  robots: { index: false, follow: false },
 };
 
 export default async function VeoKalenderPage() {
+  if (!(await maaSeTraenerside())) return <KunTraenerlogin />;
+
   const iDag = danskTid(new Date()).dato;
   const hold = await hentHold();
   const r = await hentVeoBookinger(iDag, false);

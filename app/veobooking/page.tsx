@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
 import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
+import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
+import KunTraenerlogin from "@/components/veobooking/kun-traenerlogin";
 import VeoSide from "@/components/veobooking/veo-side";
 
 // Trænernes bookingside til klubbens to VEO-kameraer.
@@ -29,6 +31,11 @@ function dageSiden(dato: string, dage: number): string {
 }
 
 export default async function VeoBookingPage() {
+  // Navn og mobil hentes først, når det er afgjort, at siden må vises.
+  if (!(await maaSeTraenerside())) {
+    return <KunTraenerlogin />;
+  }
+
   const iDag = danskTid(new Date()).dato;
   const hold = await hentHold();
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);

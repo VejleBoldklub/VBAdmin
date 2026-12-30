@@ -25,6 +25,18 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        // VEO-bookingen må kun vises indlejret bag Trænerlogin på klubbens
+        // hjemmeside. Se features/veobooking/kun-traenerlogin.ts. Gælder både
+        // bookingsiden og kalenderen.
+        source: "/veobooking/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self' https://vejleboldklub.dk https://*.vejleboldklub.dk",
+          },
+        ],
+      },
     ];
   },
   async rewrites() {
