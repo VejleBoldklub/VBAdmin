@@ -8,6 +8,7 @@ import {
   type KameraTid,
   type Sted,
   kampLaengde,
+  kampSlutMin,
   klampet,
   KVARTER,
   minutter,
@@ -55,6 +56,9 @@ type Props = {
   kampe?: KalenderKamp[];
   // Kameraets tid før og efter kampen, fra Admin.
   kameraTid?: KameraTid;
+  // Alle kommende ubookede kampe, også for hold, hvis kampe ikke vises. Bruges
+  // til at advare, når holdet allerede har en kamp den dag.
+  dublettjek?: KalenderKamp[];
 };
 
 const NAV =
@@ -99,6 +103,7 @@ export default function VeoSide({
   kunneIkkeLaese,
   kampe: alleKampe = [],
   kameraTid: kt = STANDARD_KAMERATID,
+  dublettjek = [],
 }: Props) {
   const kampe = alleKampe.filter((k) => !k.fravalgt);
   const fravalgte = alleKampe.filter((k) => k.fravalgt);
@@ -226,7 +231,7 @@ export default function VeoSide({
     const ned = (m: number) => klampet(Math.floor(m / KVARTER) * KVARTER);
     const op = (m: number) => klampet(Math.ceil(m / KVARTER) * KVARTER);
     const kampMin = minutter(k.kl);
-    const slutMin = kampMin + kampLaengde(k.hold);
+    const slutMin = kampSlutMin(k);
     setRetId(null);
     setFejl("");
     setV({
@@ -318,6 +323,21 @@ export default function VeoSide({
     setToast(null);
     start(async () => svar(await fortrydVeoSletning(id)));
   };
+
+  // Har holdet allerede en kamp eller en booking den dag? Så vises den, og man
+  // kan bruge den i stedet. Det spærrer ikke: et hold kan godt spille to kampe.
+  const dubletter = useMemo(() => {
+    if (kunLaes || retId || v.kampId || !v.hold || !v.dato)
+      return { kampe: [] as KalenderKamp[], bookinger: [] as VeoBooking[] };
+    const kampeSammeDag = [...alleKampe, ...dublettjek].filter(
+      (k, i, l) =>
+        k.hold === v.hold && k.dato === v.dato && l.findIndex((x) => x.id === k.id) === i,
+    );
+    return {
+      kampe: kampeSammeDag,
+      bookinger: bookinger.filter((b) => b.hold === v.hold && b.dato === v.dato),
+    };
+  }, [kunLaes, retId, v.kampId, v.hold, v.dato, alleKampe, dublettjek, bookinger]);
 
   // Hvad sker der, hvis bookingen gemmes? Regnes på samme måde som på serveren.
   const status = useMemo(() => {
@@ -450,6 +470,49 @@ export default function VeoSide({
                   onChange={(e) => saet("dato", e.target.value)}
                 />
               </div>
+
+              {(dubletter.kampe.length > 0 || dubletter.bookinger.length > 0) && (
+                <div
+                  role="status"
+                  className="col-span-2 grid gap-2 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900"
+                >
+                  <p className="font-semibold">
+                    {v.hold} har allerede noget {kortDag(v.dato)}:
+                  </p>
+                  {dubletter.bookinger.map((b) => (
+                    <div key={b.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Booking mod {b.modstander}, kamera kl. {visKl(b.start)}–{visKl(b.slut)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => ret(b)}
+                        className="rounded-md border border-amber-500 bg-white px-2.5 py-1 text-xs! font-bold! text-amber-900 hover:bg-amber-100"
+                      >
+                        Ret den
+                      </button>
+                    </div>
+                  ))}
+                  {dubletter.kampe.map((k) => (
+                    <div key={k.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Kamp mod {k.modstander} kl. {visKl(k.kl)} ({k.sted})
+                        {k.fravalgt ? ", markeret Bruger ikke VEO" : ""}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => vaelgKamp(k)}
+                        className="rounded-md border border-amber-500 bg-white px-2.5 py-1 text-xs! font-bold! text-amber-900 hover:bg-amber-100"
+                      >
+                        Brug den
+                      </button>
+                    </div>
+                  ))}
+                  <p className="text-xs text-amber-800">
+                    Er det en anden kamp, så fortsæt bare.
+                  </p>
+                </div>
+              )}
 
               <fieldset className="col-span-2">
                 <legend className={MAERKAT}>Hjemme eller ude</legend>

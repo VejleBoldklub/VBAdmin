@@ -121,7 +121,7 @@ function kontroller(
   const emailRaa = tekst(i.email, 120);
   const email = normalEmail(emailRaa);
   const kampId = tekst(i.kampId, 40);
-  if (kampId && !/^\d+_\d+$/.test(kampId))
+  if (kampId && !/^(\d+_\d+|m-[0-9a-f-]{36})$/.test(kampId))
     return "Kampen kunne ikke findes. Genindlæs siden.";
 
   if (!erHold(hold, bookbare)) return "Vælg et hold.";
@@ -172,7 +172,8 @@ function kontroller(
   };
 }
 
-// En booking fra en DBU-kamp skal passe til kampen: samme hold og dato.
+// En booking fra en kamp (fra DBU eller skrevet ind i Admin) skal passe til
+// kampen: samme hold og dato.
 async function tjekKamp(r: Raekke): Promise<string | null> {
   if (!r.kamp_id) return null;
   const { data } = await supabaseAdmin
@@ -183,7 +184,7 @@ async function tjekKamp(r: Raekke): Promise<string | null> {
   const k = data as { hold: string; dato: string } | null;
   if (!k) return "Kampen kunne ikke findes. Genindlæs siden.";
   if (k.hold !== r.hold || k.dato !== r.dato)
-    return "Hold eller dato passer ikke med kampen fra DBU. Tryk Annullér, og vælg kampen igen.";
+    return "Hold eller dato passer ikke med kampen. Tryk Annullér, og vælg kampen igen.";
   return null;
 }
 

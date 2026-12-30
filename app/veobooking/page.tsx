@@ -4,7 +4,7 @@ import { danskTid } from "@/features/lokalebooking/regler";
 import {
   hentIndstillinger,
   hentHold,
-  hentUbookedeKampe,
+  hentKampe,
   hentVeoBookinger,
 } from "@/features/veobooking/data";
 import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
@@ -45,7 +45,7 @@ export default async function VeoBookingPage() {
   const [hold, ind] = await Promise.all([hentHold(), hentIndstillinger()]);
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
 
-  const kampe = await hentUbookedeKampe(iDag, hold.visKampe);
+  const kampe = await hentKampe(iDag, hold.visKampe);
 
   return (
     <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
@@ -70,7 +70,8 @@ export default async function VeoBookingPage() {
           bookbare={hold.bookbare}
           fristDage={ind.fristDage}
           kameraTid={ind.kameraTid}
-          kampe={kampe}
+          kampe={kampe.vis}
+          dublettjek={kampe.alle}
           kunneIkkeLaese={!r.ok}
         />
       </div>
