@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-// Faner mellem VEO-kalenderen og holdlisten i Admin.
-export default function VeoFaner({ aktiv }: { aktiv: "kalender" | "hold" }) {
+// Undermenuen i VEO-booking i Admin: kalender, hold og indstillinger.
+export default function VeoFaner({ aktiv }: { aktiv: "kalender" | "hold" | "indstillinger" }) {
   const fane = (href: string, navn: string, er: boolean) => (
     <Link
       href={href}
@@ -16,8 +16,9 @@ export default function VeoFaner({ aktiv }: { aktiv: "kalender" | "hold" }) {
   );
   return (
     <nav className="mt-4 flex flex-wrap gap-2" aria-label="VEO-booking">
-      {fane("/admin/veobooking", "Kalender og bookinger", aktiv === "kalender")}
-      {fane("/admin/veobooking/hold", "Hold og fortrinsret", aktiv === "hold")}
+      {fane("/admin/veobooking", "Kalender", aktiv === "kalender")}
+      {fane("/admin/veobooking/hold", "Hold", aktiv === "hold")}
+      {fane("/admin/veobooking/indstillinger", "Indstillinger", aktiv === "indstillinger")}
     </nav>
   );
 }

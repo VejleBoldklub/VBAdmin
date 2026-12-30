@@ -2,21 +2,20 @@
 
 import { useState, useTransition } from "react";
 import type { HoldRaekke } from "@/features/veobooking/data";
-import { gemVeoIndstillinger } from "./actions";
+import { gemVeoHold } from "../actions";
 
 const KNAP =
   "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-40";
 const FELT =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm focus:border-red-700 focus:outline-none focus:ring-1 focus:ring-red-700";
 
-export default function HoldListe({ start, startFrist }: { start: HoldRaekke[]; startFrist: number }) {
+export default function HoldListe({ start }: { start: HoldRaekke[] }) {
   const [hold, setHold] = useState(start);
-  const [frist, setFrist] = useState(String(startFrist));
   const [nyt, setNyt] = useState("");
   const [besked, setBesked] = useState<{ ok: boolean; tekst: string } | null>(null);
   const [venter, gem] = useTransition();
 
-  const aendret = JSON.stringify(hold) !== JSON.stringify(start) || frist !== String(startFrist);
+  const aendret = JSON.stringify(hold) !== JSON.stringify(start);
 
   const opdater = (n: HoldRaekke[]) => {
     setHold(n);
@@ -41,37 +40,7 @@ export default function HoldListe({ start, startFrist }: { start: HoldRaekke[]; 
 
   return (
     <div className="max-w-2xl">
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <label htmlFor="frist" className="block text-sm font-semibold text-slate-950">
-          Fortrinsret gælder ved booking mindst
-        </label>
-        <div className="mt-2 flex items-center gap-2">
-          <input
-            id="frist"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={60}
-            value={frist}
-            onChange={(e) => {
-              setFrist(e.target.value);
-              setBesked(null);
-            }}
-            className={`${FELT} w-20`}
-          />
-          <span className="text-sm text-slate-700">dage før kampdagen</span>
-        </div>
-        <p className="mt-2 text-xs leading-5 text-slate-500">
-          En booking lavet senere går ikke foran nogen. Så kan et hold ikke booke tæt på kampen og tage kameraet fra
-          et hold, der har planlagt efter det.
-        </p>
-      </div>
-
-      <h2 className="mt-6 text-base font-bold text-slate-950">Hold og fortrinsret</h2>
-      <p className="mt-1 text-sm text-slate-600">
-        Øverst går forrest. Fjern fluebenet ved &quot;Kan booke&quot;, så kan holdet ikke vælges, når der bookes.
-      </p>
-      <ol className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+      <ol className=" divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
         {hold.map((h, i) => (
           <li key={h.navn} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">{i + 1}.</span>
@@ -135,7 +104,7 @@ export default function HoldListe({ start, startFrist }: { start: HoldRaekke[]; 
           disabled={!aendret || venter}
           onClick={() =>
             gem(async () => {
-              const s = await gemVeoIndstillinger(hold, frist);
+              const s = await gemVeoHold(hold);
               setBesked(s.ok ? { ok: true, tekst: "Gemt." } : { ok: false, tekst: s.fejl });
             })
           }
@@ -149,7 +118,6 @@ export default function HoldListe({ start, startFrist }: { start: HoldRaekke[]; 
             className={KNAP}
             onClick={() => {
               setHold(start);
-              setFrist(String(startFrist));
               setBesked(null);
             }}
           >
@@ -164,7 +132,7 @@ export default function HoldListe({ start, startFrist }: { start: HoldRaekke[]; 
       </div>
       <p className="mt-4 text-xs leading-5 text-slate-500">
         Sletter du et hold, bliver dets bookinger stående, men de kommer bagerst i køen. Ændringer gælder med det samme,
-        også for bookinger, der allerede er lavet. Der sendes ingen mails, når listen eller antal dage ændres.
+        også for bookinger, der allerede er lavet. Der sendes ingen mails, når listen ændres.
       </p>
     </div>
   );

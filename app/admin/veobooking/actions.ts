@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { kraevAdgang } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
-// Gemmer holdene, deres fortrinsret, om de kan booke, og fristen for
-// fortrinsretten.
+// Gemmer holdene, deres fortrinsret, og om de kan booke.
 //
 // Kontrollerer selv adgangen: en server action kan kaldes fra enhver rute i
 // appen, også VEO-siderne til trænerne.
@@ -16,13 +15,9 @@ const MAKS_HOLD = 40;
 
 type HoldInd = { navn: string; kanBooke: boolean };
 
-export async function gemVeoIndstillinger(raaHold: unknown, raaFrist: unknown): Promise<GemSvar> {
+export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
     return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
-
-  const frist = Number(raaFrist);
-  if (!Number.isInteger(frist) || frist < 0 || frist > 60)
-    return { ok: false, fejl: "Antal dage skal være et helt tal fra 0 til 60." };
 
   if (!Array.isArray(raaHold)) return { ok: false, fejl: "Listen kunne ikke læses." };
   const hold: HoldInd[] = raaHold.map((h) => {
@@ -39,14 +34,6 @@ export async function gemVeoIndstillinger(raaHold: unknown, raaFrist: unknown): 
   const smaa = hold.map((h) => h.navn.toLowerCase());
   if (new Set(smaa).size !== smaa.length) return { ok: false, fejl: "Det samme hold står to gange." };
   const navne = hold.map((h) => h.navn);
-
-  const { error: fejlFrist } = await supabaseAdmin
-    .from("veo_indstillinger")
-    .upsert({ id: 1, frist_dage: frist, aendret: new Date().toISOString() });
-  if (fejlFrist) {
-    console.error(`Kunne ikke gemme VEO-frist: ${fejlFrist.message}`);
-    return { ok: false, fejl: "Antal dage kunne ikke gemmes. Prøv igen." };
-  }
 
   // Først de nye og flyttede, så de fjernede. Går det galt midtvejs, står der
   // højst et hold for meget, aldrig for lidt.
@@ -75,7 +62,30 @@ export async function gemVeoIndstillinger(raaHold: unknown, raaFrist: unknown): 
     }
   }
 
-  for (const sti of ["/admin/veobooking", "/admin/veobooking/hold", "/veobooking", "/veobooking/kalender"])
+  opdater();
+  return { ok: true };
+}
+
+function opdater() {
+  for (const sti of ["/admin/veobooking", "/admin/veobooking/hold", "/admin/veobooking/indstillinger", "/veobooking", "/veobooking/kalender"])
     revalidatePath(sti);
+}
+
+export async function gemVeoFrist(raaFrist: unknown): Promise<GemSvar> {
+  if (!(await kraevAdgang("veobooking")))
+    return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
+
+  const frist = Number(raaFrist);
+  if (typeof raaFrist !== "string" || raaFrist.trim() === "" || !Number.isInteger(frist) || frist < 0 || frist > 60)
+    return { ok: false, fejl: "Antal dage skal være et helt tal fra 0 til 60." };
+
+  const { error } = await supabaseAdmin
+    .from("veo_indstillinger")
+    .upsert({ id: 1, frist_dage: frist, aendret: new Date().toISOString() });
+  if (error) {
+    console.error(`Kunne ikke gemme VEO-frist: ${error.message}`);
+    return { ok: false, fejl: "Antal dage kunne ikke gemmes. Prøv igen." };
+  }
+  opdater();
   return { ok: true };
 }
