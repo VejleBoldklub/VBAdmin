@@ -548,6 +548,27 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
         </section>
       </div>
 
+      {!kunLaes && kampe.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold tracking-tight text-slate-950">Kampe fra DBU uden VEO</h2>
+          <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            {kampe.slice(0, 12).map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                <span className="w-40 shrink-0 text-slate-600">
+                  {kortDag(k.dato)} kl. {visKl(k.kl)}
+                </span>
+                <span className="min-w-0 flex-1 text-slate-950">
+                  <span className="font-semibold">{k.hold}</span> mod {k.modstander} ({k.sted})
+                </span>
+                <button type="button" onClick={() => vaelgKamp(k)} disabled={venter} className={NAV}>
+                  + Book
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="mt-6">
         <BookingListe
           bookinger={bookinger}
