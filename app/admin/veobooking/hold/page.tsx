@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { AdminPageShell } from "@/components/admin-page-shell";
 import { hentHoldListe } from "@/features/veobooking/data";
 import VeoFaner from "../faner";
@@ -19,7 +20,11 @@ export default async function VeoHoldAdmin() {
       <VeoFaner aktiv="hold" />
       <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600">
         Rækkefølgen er holdenes fortrinsret: er begge VEO-kameraer optaget, går holdet øverst forrest, hvis det har
-        booket i god tid (se Indstillinger). Fjern fluebenet ved &quot;Kan booke&quot;, så kan holdet ikke vælges, når der
+        booket i god tid (se{" "}
+        <Link href="/admin/veobooking/indstillinger" className="font-semibold text-red-700 underline underline-offset-2">
+          Indstillinger
+        </Link>
+        ). Fjern fluebenet ved &quot;Kan booke&quot;, så kan holdet ikke vælges, når der
         bookes.
       </p>
       <div className="mt-6">
