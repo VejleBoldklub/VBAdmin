@@ -32,7 +32,7 @@ import {
   ugensDatoer,
   ugeTitel,
 } from "@/features/lokalebooking/uge";
-import UgePlan from "./uge-plan";
+import UgePlan, { MaglerSvar } from "./uge-plan";
 import { FELT, huskKontakt, laesKontakt, MAERKAT, TIDER } from "./faelles";
 import BookingListe from "./booking-liste";
 
@@ -116,6 +116,8 @@ export default function VeoSide({
   });
   const [v, setV] = useState<Indtastning>(TOM);
   const [retId, setRetId] = useState<string | null>(null);
+  // En DBU-kamp, der er trykket på i kalenderen: Book eller Skal ikke bruge VEO.
+  const [valgt, setValgt] = useState<KalenderKamp | null>(null);
   // Formularen vises først, når man trykker "Ny booking", en booking eller en kamp.
   const [aaben, setAaben] = useState(false);
   const [fejl, setFejl] = useState("");
@@ -646,6 +648,24 @@ export default function VeoSide({
                     >
                       Slet booking
                     </button>
+                    {v.kampId && (
+                      <button
+                        type="button"
+                        disabled={venter}
+                        onClick={() => {
+                          const b = bookinger.find((x) => x.id === retId);
+                          if (!b?.kampId) return;
+                          start(async () => {
+                            const s1 = await sletVeoBooking(b.id);
+                            if (!s1.ok) return setFejl(s1.fejl);
+                            svar(await fravaelgVeoKamp(b.kampId!, laesKontakt().navn || v.navn), luk);
+                          });
+                        }}
+                        className={NAV}
+                      >
+                        Skal ikke bruge VEO
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -694,6 +714,55 @@ export default function VeoSide({
               )}
             </div>
           </div>
+          {valgt && !kunLaes && (
+            <div
+              role="dialog"
+              aria-label="Kamp fra DBU"
+              className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm"
+            >
+              <span className="min-w-0 flex-1 text-slate-950">
+                <span className="font-semibold">{valgt.hold}</span> mod {valgt.modstander} ({valgt.sted}),{" "}
+                {kortDag(valgt.dato)} kl. {visKl(valgt.kl)}
+                <span className="ml-2 align-middle">
+                  {valgt.fravalgt ? (
+                    <span className="text-xs font-semibold text-slate-500">
+                      Bruger ikke VEO{valgt.fravalgtAf ? ` · valgt af ${valgt.fravalgtAf}` : ""}
+                    </span>
+                  ) : (
+                    <MaglerSvar />
+                  )}
+                </span>
+              </span>
+              <button
+                type="button"
+                disabled={venter}
+                className={NAV}
+                onClick={() => {
+                  const k = valgt;
+                  setValgt(null);
+                  vaelgKamp(k);
+                }}
+              >
+                {valgt.fravalgt ? "Book alligevel" : "Book"}
+              </button>
+              <button
+                type="button"
+                disabled={venter}
+                className={NAV}
+                onClick={() => {
+                  const k = valgt;
+                  setValgt(null);
+                  if (k.fravalgt) fortrydFravalg(k);
+                  else fravaelg(k);
+                }}
+              >
+                {valgt.fravalgt ? "Fortryd, mangler svar" : "Skal ikke bruge VEO"}
+              </button>
+              <button type="button" className={NAV} onClick={() => setValgt(null)}>
+                Luk
+              </button>
+            </div>
+          )}
           <div className="mt-3">
             <UgePlan
               datoer={datoer}
@@ -711,8 +780,8 @@ export default function VeoSide({
                       aabn();
                     }
               }
-              kampe={kunLaes ? [] : kampe}
-              vaelgKamp={kunLaes ? undefined : vaelgKamp}
+              kampe={kunLaes ? [] : alleKampe}
+              vaelgKamp={kunLaes ? undefined : (k) => setValgt(k)}
             />
           </div>
         </section>
@@ -734,10 +803,10 @@ export default function VeoSide({
                 </span>
                 <span className="w-full min-w-0 text-slate-950 sm:w-auto sm:flex-1">
                   <span className="font-semibold">{k.hold}</span> mod{" "}
-                  {k.modstander} ({k.sted})
-                </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  Ikke booket
+                  {k.modstander} ({k.sted}){" "}
+                  <span className="ml-1 align-middle">
+                    <MaglerSvar />
+                  </span>
                 </span>
                 <button
                   type="button"
