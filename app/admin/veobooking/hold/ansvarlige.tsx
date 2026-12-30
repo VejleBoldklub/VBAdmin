@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import type { Ansvarlig } from "@/features/veobooking/traener";
 import { gemVeoAnsvarlig, sletVeoAnsvarlig } from "../actions";
 
-// Holdansvarlige: kun de kan booke og rette for deres hold på trænersiden.
-// Et hold uden ansvarlig kan kun bookes her i Admin.
+// Holdansvarlige vises på holdets egen række. Et klik på et navn eller på
+// "+ Ansvarlig" åbner formularen her under rækken. Kun holdets ansvarlige kan
+// booke og rette på trænersiden; et hold uden ansvarlig kan kun bookes i Admin.
 
 const KNAP =
   "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-40";
@@ -15,163 +16,165 @@ const ROED =
 const FELT =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm focus:border-red-700 focus:outline-none focus:ring-1 focus:ring-red-700";
 
+// Navnene på holdets række, eller "Ingen ansvarlig".
+export function AnsvarligeChips({
+  ansvarlige,
+  vaelg,
+  ny,
+  disabled,
+}: {
+  ansvarlige: Ansvarlig[];
+  vaelg: (a: Ansvarlig) => void;
+  ny: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex min-w-48 flex-1 flex-wrap items-center gap-1.5">
+      {ansvarlige.length === 0 && (
+        <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300">
+          Ingen ansvarlig, kan ikke booke
+        </span>
+      )}
+      {ansvarlige.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          disabled={disabled}
+          onClick={() => vaelg(a)}
+          title={`${a.email}${a.mobil ? ` · ${a.mobil}` : ""}`}
+          className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs! font-semibold! text-slate-800 hover:bg-slate-200"
+        >
+          {a.navn}
+        </button>
+      ))}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={ny}
+        className="rounded-full px-2 py-0.5 text-xs! font-semibold! text-red-700 hover:bg-red-50"
+      >
+        + Ansvarlig
+      </button>
+    </div>
+  );
+}
+
 type Form = { navn: string; email: string; mobil: string; hold: string[] };
-const TOM: Form = { navn: "", email: "", mobil: "", hold: [] };
 
-export default function Ansvarlige({ ansvarlige, hold }: { ansvarlige: Ansvarlig[]; hold: string[] }) {
+export function AnsvarligForm({
+  start,
+  hold,
+  alle,
+  luk,
+}: {
+  // Eksisterende person, eller kun det hold, der blev trykket på.
+  start: Ansvarlig | { hold: string[] };
+  hold: string[];
+  alle: Ansvarlig[];
+  luk: () => void;
+}) {
   const router = useRouter();
-  const [f, setF] = useState<Form>(TOM);
-  const [retId, setRetId] = useState<string | null>(null);
-  const [aaben, setAaben] = useState(false);
+  const id = "id" in start ? start.id : null;
+  const [f, setF] = useState<Form>(
+    "id" in start
+      ? { navn: start.navn, email: start.email, mobil: start.mobil, hold: start.hold }
+      : { navn: "", email: "", mobil: "", hold: start.hold },
+  );
   const [fejl, setFejl] = useState("");
-  const [venter, start] = useTransition();
+  const [venter, gaa] = useTransition();
 
-  const daekket = new Set(ansvarlige.flatMap((a) => a.hold));
-  const uden = hold.filter((h) => !daekket.has(h));
-
-  const luk = () => {
-    setF(TOM);
-    setRetId(null);
-    setAaben(false);
-    setFejl("");
-  };
+  // Skrives en mail, der allerede er ansvarlig, så rettes den person i stedet.
+  const kendt = !id ? alle.find((a) => a.email === f.email.trim().toLowerCase()) : undefined;
 
   const gem = (e: React.FormEvent) => {
     e.preventDefault();
     setFejl("");
-    start(async () => {
-      const s = await gemVeoAnsvarlig(f, retId ?? "");
+    const data = kendt ? { ...f, hold: [...new Set([...kendt.hold, ...f.hold])] } : f;
+    gaa(async () => {
+      const s = await gemVeoAnsvarlig(data, kendt?.id ?? id ?? "");
       if (!s.ok) return setFejl(s.fejl);
       luk();
       router.refresh();
     });
   };
 
-  const slet = (a: Ansvarlig) => {
-    if (!window.confirm(`Slet ${a.navn} som ansvarlig? ${a.navn} bliver logget ud på trænersiden.`)) return;
-    start(async () => {
-      const s = await sletVeoAnsvarlig(a.id);
+  const slet = () => {
+    if (!id || !("navn" in start)) return;
+    if (!window.confirm(`Slet ${start.navn} som ansvarlig for alle hold? ${start.navn} bliver logget ud på trænersiden.`)) return;
+    gaa(async () => {
+      const s = await sletVeoAnsvarlig(id);
       if (!s.ok) return setFejl(s.fejl);
-      if (retId === a.id) luk();
+      luk();
       router.refresh();
     });
   };
 
   return (
-    <section className="mt-10 max-w-2xl">
-      <h2 className="text-lg font-bold text-slate-950">Ansvarlige</h2>
-      <p className="mt-1 text-sm leading-6 text-slate-600">
-        Kun holdets ansvarlige kan booke og rette på trænersiden. De logger ind med deres mail og en kode. En person kan
-        være ansvarlig for flere hold. Her i Admin kan du rette alt.
-      </p>
-
-      {uden.length > 0 && (
-        <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          <p className="font-bold">Ingen ansvarlig, kan ikke booke</p>
-          <p className="mt-1">{uden.join(", ")}</p>
-        </div>
+    <form onSubmit={gem} className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="text-sm font-semibold text-slate-700">
+          Navn
+          <input className={`${FELT} mt-1`} value={f.navn} onChange={(e) => setF({ ...f, navn: e.target.value })} required />
+        </label>
+        <label className="text-sm font-semibold text-slate-700">
+          Mail
+          <input
+            type="email"
+            className={`${FELT} mt-1`}
+            value={f.email}
+            onChange={(e) => setF({ ...f, email: e.target.value })}
+            required
+          />
+        </label>
+        <label className="text-sm font-semibold text-slate-700">
+          Mobil
+          <input
+            inputMode="tel"
+            className={`${FELT} mt-1`}
+            value={f.mobil}
+            onChange={(e) => setF({ ...f, mobil: e.target.value })}
+          />
+        </label>
+      </div>
+      {kendt && (
+        <p className="text-xs text-slate-600">
+          {kendt.navn} er allerede ansvarlig for {kendt.hold.join(", ") || "intet hold"}. Holdet lægges til.
+        </p>
       )}
-
-      {ansvarlige.length > 0 && (
-        <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-          {ansvarlige.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-start gap-3 px-3 py-2.5">
-              <div className="min-w-48 flex-1 text-sm">
-                <p className="font-semibold text-slate-950">{a.navn}</p>
-                <p className="text-slate-600">
-                  {a.email}
-                  {a.mobil ? ` · ${a.mobil}` : ""}
-                </p>
-                <p className="mt-0.5 text-slate-800">
-                  {a.hold.length > 0 ? a.hold.join(", ") : <span className="text-amber-700">Intet hold valgt</span>}
-                </p>
-              </div>
-              <button
-                type="button"
-                className={KNAP}
-                disabled={venter}
-                onClick={() => {
-                  setRetId(a.id);
-                  setF({ navn: a.navn, email: a.email, mobil: a.mobil, hold: a.hold });
-                  setAaben(true);
-                  setFejl("");
-                }}
-              >
-                Ret
-              </button>
-              <button type="button" className={KNAP} disabled={venter} onClick={() => slet(a)}>
-                Slet
-              </button>
-            </li>
+      <fieldset>
+        <legend className="text-xs font-semibold text-slate-600">Ansvarlig for</legend>
+        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+          {hold.map((h) => (
+            <label key={h} className="flex items-center gap-1.5 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-red-700"
+                checked={f.hold.includes(h)}
+                onChange={(e) => setF({ ...f, hold: e.target.checked ? [...f.hold, h] : f.hold.filter((x) => x !== h) })}
+              />
+              {h}
+            </label>
           ))}
-        </ul>
+        </div>
+      </fieldset>
+      {fejl && (
+        <p role="alert" className="text-sm text-red-700">
+          {fejl}
+        </p>
       )}
-
-      {!aaben ? (
-        <button type="button" className={`${ROED} mt-4`} onClick={() => setAaben(true)}>
-          Tilføj ansvarlig
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={ROED} disabled={venter}>
+          Gem
         </button>
-      ) : (
-        <form onSubmit={gem} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <h3 className="text-sm font-bold text-slate-900">{retId ? "Ret ansvarlig" : "Ny ansvarlig"}</h3>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-sm font-semibold text-slate-700">
-              Navn
-              <input className={`${FELT} mt-1`} value={f.navn} onChange={(e) => setF({ ...f, navn: e.target.value })} required />
-            </label>
-            <label className="text-sm font-semibold text-slate-700">
-              Mail
-              <input
-                type="email"
-                className={`${FELT} mt-1`}
-                value={f.email}
-                onChange={(e) => setF({ ...f, email: e.target.value })}
-                required
-              />
-            </label>
-            <label className="text-sm font-semibold text-slate-700">
-              Mobil
-              <input
-                inputMode="tel"
-                className={`${FELT} mt-1`}
-                value={f.mobil}
-                onChange={(e) => setF({ ...f, mobil: e.target.value })}
-              />
-            </label>
-          </div>
-          <fieldset>
-            <legend className="text-sm font-semibold text-slate-700">Hold</legend>
-            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1.5">
-              {hold.map((h) => (
-                <label key={h} className="flex items-center gap-1.5 text-sm text-slate-800">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-red-700"
-                    checked={f.hold.includes(h)}
-                    onChange={(e) =>
-                      setF({ ...f, hold: e.target.checked ? [...f.hold, h] : f.hold.filter((x) => x !== h) })
-                    }
-                  />
-                  {h}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {fejl && (
-            <p role="alert" className="text-sm text-red-700">
-              {fejl}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <button type="submit" className={ROED} disabled={venter}>
-              Gem
-            </button>
-            <button type="button" className={KNAP} disabled={venter} onClick={luk}>
-              Annuller
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
+        <button type="button" className={KNAP} disabled={venter} onClick={luk}>
+          Annuller
+        </button>
+        {id && (
+          <button type="button" className={`${KNAP} ml-auto`} disabled={venter} onClick={slet}>
+            Slet ansvarlig
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
