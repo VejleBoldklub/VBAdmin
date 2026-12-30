@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   kampLaengde,
   klampet,
+  KVARTER,
   minutter,
   normalEmail,
   normalTlf,
@@ -177,7 +178,11 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
   const vaelgKamp = (k: KalenderKamp) => {
     if (venter) return;
     const kontakt = laesKontakt();
-    const slutMin = minutter(k.kl) + kampLaengde(k.hold);
+    // Tiderne vælges i kvarterer: start rundes ned, slut op, så kampen er dækket.
+    const ned = (m: number) => klampet(Math.floor(m / KVARTER) * KVARTER);
+    const op = (m: number) => klampet(Math.ceil(m / KVARTER) * KVARTER);
+    const kampMin = minutter(k.kl);
+    const slutMin = kampMin + kampLaengde(k.hold);
     const ude = k.sted === "ude";
     setRetId(null);
     setFejl("");
@@ -187,10 +192,10 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
       dato: k.dato,
       sted: k.sted,
       modstander: k.modstander,
-      start: ude ? klampet(minutter(k.kl) - TRANSPORT) : k.kl,
-      slut: ude ? klampet(slutMin + TRANSPORT) : klampet(slutMin),
-      kampStart: ude ? k.kl : "",
-      kampSlut: ude ? klampet(slutMin) : "",
+      start: ude ? ned(kampMin - TRANSPORT) : ned(kampMin),
+      slut: ude ? op(slutMin + TRANSPORT) : op(slutMin),
+      kampStart: ude ? ned(kampMin) : "",
+      kampSlut: ude ? op(slutMin) : "",
       navn: kontakt.navn || v.navn,
       mobil: visTlf(kontakt.mobil) || v.mobil,
       email: kontakt.email || v.email,
@@ -560,8 +565,9 @@ export default function VeoSide({ bookinger, iDag, hold: alleHold, bookbare: boo
                 <span className="min-w-0 flex-1 text-slate-950">
                   <span className="font-semibold">{k.hold}</span> mod {k.modstander} ({k.sted})
                 </span>
+                <span className="text-xs font-semibold text-slate-500">Ikke booket</span>
                 <button type="button" onClick={() => vaelgKamp(k)} disabled={venter} className={NAV}>
-                  + Book
+                  Book
                 </button>
               </li>
             ))}

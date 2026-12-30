@@ -1,6 +1,6 @@
 "use client";
 
-import { pladser, minutter, visKl, type KalenderKamp, type VeoBooking } from "@/features/veobooking/koe";
+import { kampLaengde, pladser, minutter, visKl, type KalenderKamp, type VeoBooking } from "@/features/veobooking/koe";
 import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
 
 // Ugens syv dage med kameraerne som spor. Fyldte bjælker har et kamera, stiplede
@@ -33,8 +33,18 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
 
 export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vaelgBooking, vaelgDag, kampe = [], vaelgKamp }: Props) {
   const iUgen = bookinger.filter((b) => datoer.includes(b.dato));
-  const lo = Math.min(8 * 60, ...iUgen.map((b) => Math.floor(minutter(b.start) / 60) * 60));
-  const hi = Math.max(22 * 60, ...iUgen.map((b) => Math.ceil(minutter(b.slut) / 60) * 60));
+  const kampeIUgen = vaelgKamp ? kampe.filter((k) => datoer.includes(k.dato)) : [];
+  const kampSlut = (k: KalenderKamp) => Math.min(24 * 60, minutter(k.kl) + kampLaengde(k.hold));
+  const lo = Math.min(
+    8 * 60,
+    ...iUgen.map((b) => Math.floor(minutter(b.start) / 60) * 60),
+    ...kampeIUgen.map((k) => Math.floor(minutter(k.kl) / 60) * 60)
+  );
+  const hi = Math.max(
+    22 * 60,
+    ...iUgen.map((b) => Math.ceil(minutter(b.slut) / 60) * 60),
+    ...kampeIUgen.map((k) => Math.ceil(kampSlut(k) / 60) * 60)
+  );
   const pc = (m: number) => ((m - lo) / (hi - lo)) * 100;
 
   const timer: number[] = [];
@@ -159,23 +169,31 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vael
                   </div>
                 );
               })}
-              {vaelgKamp &&
-                kampe
-                  .filter((k) => k.dato === dato)
-                  .map((k) => (
-                    <button
-                      key={k.id}
-                      type="button"
-                      onClick={() => vaelgKamp(k)}
-                      title={`${k.hold} mod ${k.modstander}, ${k.sted}, kl. ${visKl(k.kl)}. ${k.spillested}`}
-                      className="flex h-7 items-center gap-1.5 truncate rounded border border-dashed border-slate-300 bg-white px-1.5 text-left text-[11px] text-slate-600 hover:border-red-700 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
-                    >
-                      <span className="font-bold text-red-700">+ Book</span>
-                      <span className="truncate">
-                        {visKl(k.kl)} {k.hold} – {k.modstander} ({k.sted})
-                      </span>
-                    </button>
-                  ))}
+              {kampeIUgen
+                .filter((k) => k.dato === dato)
+                .map((k) => {
+                  const venstre = pc(minutter(k.kl));
+                  const bredde = Math.max(pc(kampSlut(k)) - venstre, 14);
+                  return (
+                    <div key={k.id} className="relative h-7">
+                      <button
+                        type="button"
+                        onClick={() => vaelgKamp?.(k)}
+                        title={`Ikke booket: ${k.hold} mod ${k.modstander} (${k.sted}) kl. ${visKl(k.kl)}. Tryk for at booke.`}
+                        style={{ left: `${Math.min(venstre, 100 - bredde)}%`, width: `${bredde}%` }}
+                        className="absolute top-0 flex h-full items-center gap-1.5 overflow-hidden rounded border border-slate-300 bg-slate-50 px-1.5 text-left text-[11px] text-slate-500 hover:border-slate-500 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+                      >
+                        <span className="truncate">
+                          <span className="font-semibold">Ikke booket</span> · {visKl(k.kl)} {k.hold}
+                          <span className="hidden sm:inline"> – {k.modstander}</span>
+                        </span>
+                        <span className="ml-auto shrink-0 rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          Book
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
             </div>
           </div>
         );
@@ -194,9 +212,9 @@ export default function UgePlan({ datoer, bookinger, iDag, hold, fristDage, vael
           <span className="h-3 w-3 rounded-sm border-2 border-dashed border-red-700 bg-white" />
           Venteliste, intet kamera endnu
         </span>
-        {vaelgKamp && kampe.length > 0 && (
+        {kampeIUgen.length > 0 && (
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm border border-dashed border-slate-400 bg-white" />
+            <span className="h-3 w-3 rounded-sm border border-slate-300 bg-slate-50" />
             Kamp fra DBU, ikke booket
           </span>
         )}
