@@ -18,7 +18,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export const COOKIE = "veo_traener";
 const DAGE = 180;
-const KODE_MIN = 15;
+const KODE_MIN = 60;
 
 export type Traener = { id: string; navn: string; email: string; mobil: string; hold: string[] };
 
@@ -94,8 +94,17 @@ export async function nyKode(email: string): Promise<{ kode: string; navn: strin
   return { kode, navn: (data as { navn: string }).navn };
 }
 
-// Tjekker koden og logger browseren ind. Højst 5 forsøg pr. kode.
+// Tjekker koden og logger browseren ind. Højst 5 forsøg pr. kode og 10 pr. mail i timen.
 export async function bekraeftKode(email: string, kode: string): Promise<boolean> {
+  // Koden gælder en time. Derfor også et loft over forkerte forsøg pr. mail i
+  // timen på tværs af koder, så nye koder ikke giver flere gæt.
+  const { data: seneste } = await supabaseAdmin
+    .from("veo_koder")
+    .select("forsoeg")
+    .eq("email", email)
+    .gte("oprettet", new Date(Date.now() - KODE_MIN * 60_000).toISOString());
+  const forkerte = ((seneste ?? []) as { forsoeg: number }[]).reduce((n, r) => n + r.forsoeg, 0);
+  if (forkerte >= 10) return false;
   const { data } = await supabaseAdmin
     .from("veo_koder")
     .select("id,kode_hash,udloeber,forsoeg")
