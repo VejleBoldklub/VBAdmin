@@ -117,7 +117,7 @@ const FARVE: Record<Punkt["status"], string> = {
 
 export function MaglerSvar() {
   return (
-    <span className="inline-block rounded bg-amber-100 px-1.5 py-px text-[10px] font-bold text-amber-800">
+    <span className="inline-block rounded border border-amber-400 bg-amber-50 px-1.5 py-px text-[11px] font-bold text-amber-800">
       Mangler svar
     </span>
   );

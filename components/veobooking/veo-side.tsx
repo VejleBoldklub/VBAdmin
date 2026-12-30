@@ -786,11 +786,9 @@ export default function VeoSide({
                 </span>
                 <span className="w-full min-w-0 text-slate-950 sm:w-auto sm:flex-1">
                   <span className="font-semibold">{k.hold}</span> mod{" "}
-                  {k.modstander} ({k.sted}){" "}
-                  <span className="ml-1 align-middle">
-                    <MaglerSvar />
-                  </span>
+                  {k.modstander} ({k.sted})
                 </span>
+                <MaglerSvar />
                 <button
                   type="button"
                   onClick={() => vaelgKamp(k)}
