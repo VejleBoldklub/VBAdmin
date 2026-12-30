@@ -1,0 +1,3 @@
+{
+  "crons": [{ "path": "/api/veo-kampe", "schedule": "0 2 * * *" }]
+}

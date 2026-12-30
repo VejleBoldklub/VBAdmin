@@ -1,24 +1,24 @@
 import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
-import { hentFristDage } from "@/features/veobooking/data";
+import { hentIndstillinger } from "@/features/veobooking/data";
 import VeoFaner from "../faner";
-import FristFelt from "./frist-felt";
+import IndstillingerForm from "./indstillinger-form";
 
-// Indstillinger for VEO-booking. Lige nu kun fristen for fortrinsretten.
+// Indstillinger for VEO-booking: frist, svaradresse, link til hjemmesiden og hentning af kampe fra DBU.
 //
 // Ruten er dækket af proxy.ts. Handlingen kontrollerer derudover selv sin
 // adgang, se ../actions.ts.
 export const dynamic = "force-dynamic";
 
 export default async function VeoIndstillingerAdmin() {
-  const frist = await hentFristDage();
+  const ind = await hentIndstillinger();
 
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Indstillinger">
       <Image src="/veo-logo.png" alt="VEO" width={800} height={260} className="mt-4 h-8 w-auto" />
       <VeoFaner aktiv="indstillinger" />
       <div className="mt-6">
-        <FristFelt start={frist} />
+        <IndstillingerForm start={ind} />
       </div>
     </AdminPageShell>
   );

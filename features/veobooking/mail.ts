@@ -33,7 +33,7 @@ function kontakt(l: VeoBooking[]): string {
   return l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`).join(" og ");
 }
 
-type Indhold = { emne: string; overskrift: string; linjer: string[] };
+export type Indhold = { emne: string; overskrift: string; linjer: string[] };
 
 function venteliste(b: VeoBooking, p: Extract<Plads, { venteliste: true }>): Indhold {
   return {
@@ -47,6 +47,10 @@ function venteliste(b: VeoBooking, p: Extract<Plads, { venteliste: true }>): Ind
   };
 }
 
+export function langDatoKl(dato: string, kl: string): string {
+  return `${langDato(dato)} kl. ${visKl(kl)}`;
+}
+
 function kamera(b: VeoBooking): Indhold {
   return {
     emne: `VEO: ${b.hold} mod ${b.modstander} har fået et kamera`,
@@ -57,7 +61,9 @@ function kamera(b: VeoBooking): Indhold {
   };
 }
 
-async function send(b: VeoBooking, i: Indhold): Promise<void> {
+// Svaradressen sættes i Admin under Indstillinger. Uden den går svar til
+// afsenderen (booking@), som ikke læses af den VEO-ansvarlige.
+export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | null): Promise<void> {
   if (!b.email) return;
   const hilsen = `Hej ${b.navn || b.hold}`;
   const slut = "Se kalenderen under Trænerlogin på vejleboldklub.dk.";
@@ -70,7 +76,7 @@ ${i.linjer.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5"
 <p style="margin:16px 0 0;font-size:13px;color:${GRAA}">${esc(slut)}</p>
 </div></body></html>`;
   const tekst = [hilsen, "", ...i.linjer.flatMap((l) => [l, ""]), slut].join("\n");
-  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA });
+  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil });
   if (!r.ok) console.error(`VEO-mail til booking ${b.id} kunne ikke sendes: ${r.grund}`);
 }
 
@@ -81,7 +87,8 @@ export async function mailOmAendringer(
   efter: Map<string, VeoBooking[]>,
   egne: Set<string>,
   hold: readonly string[],
-  fristDage: number
+  fristDage: number,
+  svarTil: string | null
 ): Promise<void> {
   const opgaver: Promise<void>[] = [];
   for (const [dato, nu] of efter) {
@@ -92,7 +99,7 @@ export async function mailOmAendringer(
       const a = p0.get(b.id);
       const n = p1.get(b.id);
       if (!a || !n || a.venteliste === n.venteliste) continue;
-      opgaver.push(send(b, n.venteliste ? venteliste(b, n) : kamera(b)));
+      opgaver.push(sendVeoMail(b, n.venteliste ? venteliste(b, n) : kamera(b), svarTil));
     }
   }
   await Promise.allSettled(opgaver);

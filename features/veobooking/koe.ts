@@ -67,12 +67,34 @@ export type VeoBooking = {
   kampStart: string | null;
   kampSlut: string | null;
   oprettet: string;
+  // DBU's kamp, bookingen hører til. Flytter DBU kampen, flytter bookingen med.
+  kampId?: string | null;
   // Kun på trænersiden. Den offentlige kalender henter dem slet ikke.
   navn?: string;
   mobil?: string;
   // Kun på serveren, til mails. Sendes aldrig til browseren.
   email?: string;
 };
+
+// En kamp fra DBU, der kan bookes med ét klik i kalenderen.
+export type KalenderKamp = {
+  id: string;
+  kampnr: string;
+  hold: string;
+  dato: string;
+  kl: string;
+  sted: Sted;
+  modstander: string;
+  spillested: string;
+};
+
+// Kampens længde, når den bookes fra DBU's kampprogram. Træneren kan rette den.
+export function kampLaengde(hold: string): number {
+  const u = hold.match(/^U(\d+)/);
+  if (!u) return 105;
+  const n = Number(u[1]);
+  return n >= 15 ? 90 : n >= 13 ? 80 : 60;
+}
 
 export function minutter(kl: string): number {
   return Number(kl.slice(0, 2)) * 60 + Number(kl.slice(3, 5));

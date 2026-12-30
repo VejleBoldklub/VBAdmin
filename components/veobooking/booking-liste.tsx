@@ -48,7 +48,7 @@ export default function BookingListe({ bookinger, iDag, hold: alleHold, fristDag
   return (
     <section>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold tracking-tight text-slate-950">Bookinger</h2>
+        <h2 className="text-lg font-bold tracking-tight text-slate-950">Kommende bookinger</h2>
         <div className="flex flex-wrap items-center gap-3">
           <select
             aria-label="Vis hold"

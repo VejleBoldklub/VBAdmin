@@ -3,8 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { kraevAdgang } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { synkroniserKampe } from "@/features/veobooking/kampsync";
+import { normalEmail } from "@/features/veobooking/koe";
 
-// Gemmer holdene, deres fortrinsret, og om de kan booke.
+// Gemmer holdene, deres fortrinsret, og om deres kampe vises i kalenderen.
 //
 // Kontrollerer selv adgangen: en server action kan kaldes fra enhver rute i
 // appen, også VEO-siderne til trænerne.
@@ -13,7 +15,7 @@ export type GemSvar = { ok: true } | { ok: false; fejl: string };
 
 const MAKS_HOLD = 40;
 
-type HoldInd = { navn: string; kanBooke: boolean };
+type HoldInd = { navn: string; visKampe: boolean };
 
 export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
@@ -24,7 +26,7 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
     const x = (h ?? {}) as Record<string, unknown>;
     return {
       navn: typeof x.navn === "string" ? x.navn.trim().replace(/\s+/g, " ") : "",
-      kanBooke: x.kanBooke !== false,
+      visKampe: x.visKampe === true,
     };
   });
   if (hold.length === 0) return { ok: false, fejl: "Der skal være mindst ét hold." };
@@ -40,7 +42,7 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   const { error: fejlGem } = await supabaseAdmin
     .from("veo_hold")
     .upsert(
-      hold.map((h, i) => ({ navn: h.navn, raekkefoelge: i + 1, kan_booke: h.kanBooke })),
+      hold.map((h, i) => ({ navn: h.navn, raekkefoelge: i + 1, vis_kampe: h.visKampe })),
       { onConflict: "navn" }
     );
   if (fejlGem) {
@@ -71,21 +73,43 @@ function opdater() {
     revalidatePath(sti);
 }
 
-export async function gemVeoFrist(raaFrist: unknown): Promise<GemSvar> {
+export async function gemVeoIndstillinger(raa: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
     return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
 
-  const frist = Number(raaFrist);
-  if (typeof raaFrist !== "string" || raaFrist.trim() === "" || !Number.isInteger(frist) || frist < 0 || frist > 60)
+  const x = (raa ?? {}) as Record<string, unknown>;
+  const fristTekst = typeof x.frist === "string" ? x.frist.trim() : "";
+  const frist = Number(fristTekst);
+  if (!fristTekst || !Number.isInteger(frist) || frist < 0 || frist > 60)
     return { ok: false, fejl: "Antal dage skal være et helt tal fra 0 til 60." };
 
-  const { error } = await supabaseAdmin
-    .from("veo_indstillinger")
-    .upsert({ id: 1, frist_dage: frist, aendret: new Date().toISOString() });
+  const svarTilRaa = typeof x.svarTil === "string" ? x.svarTil.trim() : "";
+  const svarTil = normalEmail(svarTilRaa);
+  if (svarTilRaa && !svarTil) return { ok: false, fejl: "Svaradressen ser ikke rigtig ud." };
+
+  const link = typeof x.kalenderLink === "string" ? x.kalenderLink.trim() : "";
+  if (link && !/^https:\/\/([a-z0-9-]+\.)*vejleboldklub\.dk\//i.test(link))
+    return { ok: false, fejl: "Linket skal være en adresse på vejleboldklub.dk, der starter med https://." };
+
+  const { error } = await supabaseAdmin.from("veo_indstillinger").upsert({
+    id: 1,
+    frist_dage: frist,
+    svar_til: svarTil || null,
+    kalender_link: link || null,
+    aendret: new Date().toISOString(),
+  });
   if (error) {
-    console.error(`Kunne ikke gemme VEO-frist: ${error.message}`);
-    return { ok: false, fejl: "Antal dage kunne ikke gemmes. Prøv igen." };
+    console.error(`Kunne ikke gemme VEO-indstillinger: ${error.message}`);
+    return { ok: false, fejl: "Indstillingerne kunne ikke gemmes. Prøv igen." };
   }
   opdater();
   return { ok: true };
+}
+
+export async function hentVeoKampeNu(): Promise<GemSvar & { tekst?: string }> {
+  if (!(await kraevAdgang("veobooking")))
+    return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
+  const r = await synkroniserKampe(true);
+  opdater();
+  return r.ok ? { ok: true, tekst: r.tekst } : { ok: false, fejl: r.tekst };
 }

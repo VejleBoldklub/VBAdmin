@@ -2,7 +2,7 @@ import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
 import VeoSide from "@/components/veobooking/veo-side";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentFristDage, hentHold, hentVeoBookinger } from "@/features/veobooking/data";
+import { hentFristDage, hentHold, hentUbookedeKampe, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoFaner from "./faner";
 
 // Alle VEO-bookinger i Admin: samme kalender og formular som trænersiden, med
@@ -26,6 +26,8 @@ export default async function VeoBookingAdmin() {
     hentVeoBookinger(dageSiden(iDag, 365), true, true),
   ]);
 
+  const kampe = await hentUbookedeKampe(iDag, hold.visKampe);
+
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Kalender og bookinger" wide>
       <Image src="/veo-logo.png" alt="VEO" width={800} height={260} className="mt-4 h-8 w-auto" />
@@ -37,6 +39,7 @@ export default async function VeoBookingAdmin() {
           hold={hold.alle}
           bookbare={hold.bookbare}
           fristDage={fristDage}
+          kampe={kampe}
           kunneIkkeLaese={!r.ok}
         />
       </div>
