@@ -2,14 +2,19 @@
 
 import { useState, useTransition } from "react";
 import type { HoldRaekke } from "@/features/veobooking/data";
+import type { Ansvarlig } from "@/features/veobooking/traener";
 import { gemVeoHold } from "../actions";
+import { AnsvarligForm, AnsvarligeChips } from "./ansvarlige";
 
 const KNAP =
   "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-40";
 const FELT =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm focus:border-red-700 focus:outline-none focus:ring-1 focus:ring-red-700";
 
-export default function HoldListe({ start }: { start: HoldRaekke[] }) {
+export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; ansvarlige: Ansvarlig[] }) {
+  // Åben formular for en ansvarlig: under hvilket hold, og hvem (eller ny).
+  const [aaben, setAaben] = useState<{ hold: string; a: Ansvarlig | null } | null>(null);
+  const gemte = start.map((h) => h.navn);
   const [hold, setHold] = useState(start);
   const [nyt, setNyt] = useState("");
   const [besked, setBesked] = useState<{ ok: boolean; tekst: string } | null>(null);
@@ -39,14 +44,23 @@ export default function HoldListe({ start }: { start: HoldRaekke[] }) {
   };
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-5xl">
       <ol className=" divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
         {hold.map((h, i) => (
           <li key={h.navn} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">{i + 1}.</span>
-            <span className="min-w-32 flex-1 text-sm font-semibold text-slate-950">
+            <span className="w-40 text-sm font-semibold text-slate-950">
               {h.navn}
             </span>
+            {gemte.includes(h.navn) ? (
+              <AnsvarligeChips
+                ansvarlige={ansvarlige.filter((a) => a.hold.includes(h.navn))}
+                vaelg={(a) => setAaben({ hold: h.navn, a })}
+                ny={() => setAaben({ hold: h.navn, a: null })}
+              />
+            ) : (
+              <span className="min-w-48 flex-1 text-xs text-slate-500">Gem holdet først</span>
+            )}
             <label className="flex items-center gap-1.5 text-sm text-slate-700">
               <input
                 type="checkbox"
@@ -77,6 +91,17 @@ export default function HoldListe({ start }: { start: HoldRaekke[] }) {
             >
               Slet
             </button>
+            {aaben?.hold === h.navn && (
+              <div className="basis-full">
+                <AnsvarligForm
+                  key={aaben.a?.id ?? "ny"}
+                  start={aaben.a ?? { hold: [h.navn] }}
+                  hold={gemte}
+                  alle={ansvarlige}
+                  luk={() => setAaben(null)}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ol>
