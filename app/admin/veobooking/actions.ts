@@ -282,3 +282,51 @@ export async function visVeoKamp(id: unknown): Promise<GemSvar> {
   opdater();
   return { ok: true };
 }
+
+// Holdansvarlige: kun de kan booke og rette for deres hold på trænersiden.
+export type AnsvarligInd = { navn: string; email: string; mobil: string; hold: string[] };
+
+export async function gemVeoAnsvarlig(raa: unknown, id: unknown): Promise<GemSvar> {
+  if (!(await kraevAdgang("veobooking")))
+    return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
+  const x = (raa ?? {}) as Record<string, unknown>;
+  const navn = typeof x.navn === "string" ? x.navn.trim().replace(/\s+/g, " ") : "";
+  const email = normalEmail(typeof x.email === "string" ? x.email.trim().slice(0, 120) : "");
+  const mobil = typeof x.mobil === "string" ? x.mobil.replace(/[^\d+]/g, "").slice(0, 20) : "";
+  const hold = Array.isArray(x.hold) ? x.hold.filter((h): h is string => typeof h === "string") : [];
+  if (navn.length < 2 || navn.length > 60) return { ok: false, fejl: "Skriv et navn." };
+  if (!email) return { ok: false, fejl: "Skriv en gyldig mail." };
+  if (mobil && mobil.replace(/\D/g, "").length < 8) return { ok: false, fejl: "Mobilnummeret skal have 8 cifre." };
+  const { data: kendte } = await supabaseAdmin.from("veo_hold").select("navn");
+  const gyldige = new Set(((kendte ?? []) as { navn: string }[]).map((h) => h.navn));
+  const valgte = [...new Set(hold)].filter((h) => gyldige.has(h));
+
+  const raekke = { navn, email, mobil, hold: valgte };
+  const { error } =
+    typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)
+      ? await supabaseAdmin.from("veo_ansvarlige").update(raekke).eq("id", id)
+      : await supabaseAdmin.from("veo_ansvarlige").insert(raekke);
+  if (error) {
+    if (error.code === "23505") return { ok: false, fejl: `${email} står allerede som ansvarlig.` };
+    console.error(`Kunne ikke gemme VEO-ansvarlig: ${error.message}`);
+    return { ok: false, fejl: "Den ansvarlige kunne ikke gemmes. Prøv igen." };
+  }
+  revalidatePath("/admin/veobooking/hold");
+  revalidatePath("/veobooking");
+  return { ok: true };
+}
+
+export async function sletVeoAnsvarlig(id: unknown): Promise<GemSvar> {
+  if (!(await kraevAdgang("veobooking")))
+    return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, fejl: "Ukendt ansvarlig." };
+  // Sessionerne slettes med (on delete cascade), så browseren er logget ud.
+  const { error } = await supabaseAdmin.from("veo_ansvarlige").delete().eq("id", id);
+  if (error) {
+    console.error(`Kunne ikke slette VEO-ansvarlig: ${error.message}`);
+    return { ok: false, fejl: "Den ansvarlige kunne ikke slettes. Prøv igen." };
+  }
+  revalidatePath("/admin/veobooking/hold");
+  revalidatePath("/veobooking");
+  return { ok: true };
+}

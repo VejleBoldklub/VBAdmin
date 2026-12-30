@@ -4,6 +4,8 @@ import { AdminPageShell } from "@/components/admin-page-shell";
 import { hentHoldListe } from "@/features/veobooking/data";
 import VeoFaner from "../faner";
 import HoldListe from "./hold-liste";
+import Ansvarlige from "./ansvarlige";
+import { hentAnsvarlige } from "@/features/veobooking/traener";
 
 // Holdene til VEO-kameraerne, deres fortrinsret, og om deres kampe vises i kalenderen.
 //
@@ -12,7 +14,7 @@ import HoldListe from "./hold-liste";
 export const dynamic = "force-dynamic";
 
 export default async function VeoHoldAdmin() {
-  const hold = await hentHoldListe();
+  const [hold, ansvarlige] = await Promise.all([hentHoldListe(), hentAnsvarlige()]);
 
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Hold">
@@ -24,12 +26,13 @@ export default async function VeoHoldAdmin() {
         <Link href="/admin/veobooking/indstillinger" className="font-semibold text-red-700 underline underline-offset-2">
           Indstillinger
         </Link>
-        ). Alle hold på listen kan booke. Sæt flueben ved &quot;Vis kampe i kalender&quot; for de hold, der bruger VEO meget:
+        ). Kun hold med en ansvarlig (nederst) kan booke på trænersiden. Sæt flueben ved &quot;Vis kampe i kalender&quot; for de hold, der bruger VEO meget:
         så står deres kampe fra DBU i kalenderen og kan bookes med ét klik.
       </p>
       <div className="mt-6">
         <HoldListe start={hold} />
       </div>
+      <Ansvarlige ansvarlige={ansvarlige} hold={hold.map((h) => h.navn)} />
     </AdminPageShell>
   );
 }

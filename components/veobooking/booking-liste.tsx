@@ -27,7 +27,7 @@ function langDato(dato: string): string {
 }
 
 function kontakter(l: VeoBooking[], medKontakt: boolean): string {
-  const dele = l.map((x) => (medKontakt && x.navn ? `${x.hold} (${x.navn}, ${visTlf(x.mobil)})` : x.hold));
+  const dele = l.map((x) => (medKontakt && x.navn ? `${x.hold} (${x.navn}${x.mobil ? `, ${visTlf(x.mobil)}` : ""})` : x.hold));
   return dele.length > 1 ? `${dele.slice(0, -1).join(", ")} og ${dele.at(-1)}` : (dele[0] ?? "");
 }
 
@@ -112,10 +112,15 @@ export default function BookingListe({ bookinger, iDag, hold: alleHold, fristDag
                           )
                           {b.navn !== undefined && (
                             <span className="block text-xs text-slate-500">
-                              {b.navn},{" "}
-                              <a href={`tel:${b.mobil}`} className="underline-offset-2 hover:underline">
-                                {visTlf(b.mobil)}
-                              </a>
+                              {b.navn}
+                              {b.mobil && (
+                                <>
+                                  {", "}
+                                  <a href={`tel:${b.mobil}`} className="underline-offset-2 hover:underline">
+                                    {visTlf(b.mobil)}
+                                  </a>
+                                </>
+                              )}
                               {b.email !== undefined && (
                                 <>
                                   {", "}

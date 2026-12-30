@@ -54,7 +54,7 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
       ? `, kamp kl. ${visKl(b.kampStart)}–${visKl(b.kampSlut)}`
       : "";
   const status = venteliste ? `venteliste nr. ${venteliste}` : "har et kamera";
-  const kontakt = b.navn ? `. ${b.navn}, ${b.mobil}` : "";
+  const kontakt = b.navn ? `. ${b.navn}${b.mobil ? `, ${b.mobil}` : ""}` : "";
   return `${b.hold} mod ${b.modstander} (${b.sted}), kamera kl. ${visKl(b.start)}–${visKl(b.slut)}${kamp}, ${status}${kontakt}`;
 }
 
