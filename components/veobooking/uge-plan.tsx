@@ -65,8 +65,8 @@ function VeoNr({ nr }: { nr: number }) {
   return (
     <span className="inline-flex items-center justify-center gap-0.5 whitespace-nowrap">
       {/* eslint-disable-next-line @next/next/no-img-element -- lille logo i kolonnehovedet */}
-      <img src="/veo-logo.png" alt="VEO" width={800} height={260} className="h-2.5 w-auto" />
-      <span className="text-[11px] font-bold text-slate-700">{nr}</span>
+      <img src="/veo-logo.png" alt="VEO" width={800} height={260} className="h-2 w-auto" />
+      <span className="text-[13px] leading-none font-bold text-slate-800">{nr}</span>
     </span>
   );
 }
@@ -321,31 +321,64 @@ export default function UgePlan({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white">
-      {/* Telefon: dag for dag. */}
+      {/* Telefon: dag for dag. Dage uden noget samles i én smal linje, og
+          hver booking viser, om den har VEO 1 eller VEO 2. */}
       <ul className="divide-y divide-slate-100 md:hidden">
-        {dage.map(({ dato, punkter }) => (
-          <li
-            key={dato}
-            className={`flex items-start gap-3 px-3 py-2.5 ${dato === iDag ? "bg-red-50/50" : ""}`}
-          >
-            {dagHoved(dato, "w-12 shrink-0 rounded py-1 text-left")}
-            <div className="min-w-0 flex-1 space-y-1.5">
-              {punkter.length === 0 ? (
-                <p className="py-1 text-xs text-slate-400">Intet</p>
-              ) : (
-                [...punkter]
-                  .sort((a, b) => a.orden - b.orden || a.fra - b.fra)
-                  .map((p) =>
-                    knap(
-                      p,
-                      `block w-full rounded-md px-2 py-1.5 text-xs ${FARVE[p.status]}`,
-                      undefined,
-                    ),
-                  )
-              )}
-            </div>
-          </li>
-        ))}
+        {(() => {
+          const rk: ({ tom: string[] } | { dato: string; punkter: Punkt[] })[] = [];
+          for (const d of dage) {
+            const sidste = rk[rk.length - 1];
+            if (d.punkter.length === 0) {
+              if (sidste && "tom" in sidste) sidste.tom.push(d.dato);
+              else rk.push({ tom: [d.dato] });
+            } else rk.push(d);
+          }
+          return rk.map((r) => {
+            if ("tom" in r)
+              return (
+                <li key={r.tom[0]} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5">
+                  {r.tom.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      disabled={!vaelgDag}
+                      onClick={() => vaelgDag?.(d)}
+                      className={`rounded px-1 text-[11px]! font-semibold! ${d === iDag ? "text-red-700" : "text-slate-500"} enabled:hover:bg-slate-100`}
+                    >
+                      {dagNavn(d)} {dagTal(d)}
+                    </button>
+                  ))}
+                  <span className="text-[11px] text-slate-400">ingen kampe</span>
+                </li>
+              );
+            const spor = new Map(placer(r.punkter).ud.map((x) => [x.p.noegle, x.s]));
+            return (
+              <li
+                key={r.dato}
+                className={`flex items-start gap-3 px-3 py-2 ${r.dato === iDag ? "bg-red-50/50" : ""}`}
+              >
+                {dagHoved(r.dato, "w-12 shrink-0 rounded py-1 text-left")}
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  {[...r.punkter]
+                    .sort((a, b) => a.orden - b.orden || a.fra - b.fra)
+                    .map((p) => {
+                      const s = spor.get(p.noegle);
+                      return (
+                        <div key={p.noegle} className="flex items-stretch gap-1.5">
+                          {knap(p, `block min-w-0 flex-1 rounded-md px-2 py-1.5 text-xs ${FARVE[p.status]}`, undefined)}
+                          {p.status === "kamera" && typeof s === "number" && (
+                            <span className="flex w-11 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white">
+                              <VeoNr nr={s + 1} />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              </li>
+            );
+          });
+        })()}
       </ul>
 
       {/* Skærm: dage hen ad, tider ned ad, og hver dag delt i kamera 1 og 2. */}

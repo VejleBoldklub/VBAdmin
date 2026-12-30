@@ -69,7 +69,7 @@ export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; 
                 onChange={(e) => opdater(hold.map((x, j) => (j === i ? { ...x, visKampe: e.target.checked } : x)))}
                 className="h-4 w-4 accent-red-700"
               />
-              Vis kampe i kalender
+              Hent kampe fra DBUs hjemmeside og Banebooking
             </label>
             <button type="button" className={KNAP} disabled={i === 0 || venter} onClick={() => flyt(i, -1)} aria-label={`Flyt ${h.navn} op`}>
               ↑
