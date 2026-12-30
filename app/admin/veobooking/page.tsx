@@ -2,7 +2,7 @@ import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
 import VeoSide from "@/components/veobooking/veo-side";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentFristDage, hentHold, hentUbookedeKampe, hentVeoBookinger } from "@/features/veobooking/data";
+import { hentIndstillinger, hentHold, hentUbookedeKampe, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoFaner from "./faner";
 
 // Alle VEO-bookinger i Admin: samme kalender og formular som trænersiden, med
@@ -20,9 +20,9 @@ function dageSiden(dato: string, dage: number): string {
 
 export default async function VeoBookingAdmin() {
   const iDag = danskTid(new Date()).dato;
-  const [hold, fristDage, r] = await Promise.all([
+  const [hold, ind, r] = await Promise.all([
     hentHold(),
-    hentFristDage(),
+    hentIndstillinger(),
     hentVeoBookinger(dageSiden(iDag, 365), true, true),
   ]);
 
@@ -38,7 +38,8 @@ export default async function VeoBookingAdmin() {
           iDag={iDag}
           hold={hold.alle}
           bookbare={hold.bookbare}
-          fristDage={fristDage}
+          fristDage={ind.fristDage}
+          kameraTid={ind.kameraTid}
           kampe={kampe}
           kunneIkkeLaese={!r.ok}
         />

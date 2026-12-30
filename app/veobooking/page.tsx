@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { danskTid } from "@/features/lokalebooking/regler";
 import {
-  hentFristDage,
+  hentIndstillinger,
   hentHold,
   hentUbookedeKampe,
   hentVeoBookinger,
@@ -42,7 +42,7 @@ export default async function VeoBookingPage() {
   }
 
   const iDag = danskTid(new Date()).dato;
-  const [hold, fristDage] = await Promise.all([hentHold(), hentFristDage()]);
+  const [hold, ind] = await Promise.all([hentHold(), hentIndstillinger()]);
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
 
   const kampe = await hentUbookedeKampe(iDag, hold.visKampe);
@@ -68,7 +68,8 @@ export default async function VeoBookingPage() {
           iDag={iDag}
           hold={hold.alle}
           bookbare={hold.bookbare}
-          fristDage={fristDage}
+          fristDage={ind.fristDage}
+          kameraTid={ind.kameraTid}
           kampe={kampe}
           kunneIkkeLaese={!r.ok}
         />
