@@ -61,8 +61,8 @@ export default async function VeoBookingPage() {
   const kampe = await hentKampe(iDag, hold.visKampe);
 
   return (
-    <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
-      <div className="mx-auto w-full max-w-6xl">
+    <main className="min-h-screen bg-white px-2 py-3 text-slate-950 sm:px-3">
+      <div className="w-full">
         <div className="mb-4 flex items-center gap-3">
           <Image
             src="/veo-logo.png"

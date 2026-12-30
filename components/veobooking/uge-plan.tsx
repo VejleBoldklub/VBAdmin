@@ -142,17 +142,17 @@ function Maerke({ p }: { p: Punkt }) {
 }
 
 function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
-  // Lille: kalenderens blokke. Hold, modstander og tid, én linje hver, og så
-  // mange linjer, som blokken har plads til. Resten står i blokkens titel.
+  // Lille: kalenderens blokke. Hold og tid på én linje hver, modstander og status
+  // brydes over flere linjer, så de kan læses. Resten står i blokkens titel.
   if (lille)
     return (
       <>
         <span className="block truncate font-bold">{p.hold}</span>
-        <span className="block truncate">{p.modstander}</span>
+        <span className="block break-words leading-tight">{p.modstander}</span>
         <span className="block truncate tabular-nums opacity-80">Kl. {p.kampKl}</span>
         {p.status !== "kamera" && (
           <span
-            className={`block truncate font-semibold ${p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-red-700" : ""}`}
+            className={`block break-words leading-tight font-semibold ${p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-red-700" : ""}`}
           >
             {p.status === "ubooket" ? "Mangler svar" : p.status === "fravalgt" ? "Bruger ikke VEO" : `Venteliste ${p.nr}`}
           </span>
