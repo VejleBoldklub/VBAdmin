@@ -1,6 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import type { Sted, VeoBooking } from "./koe";
+import { STANDARD_HOLD, type Sted, type VeoBooking } from "./koe";
 
 // Læsning af Veo-bookinger til de to sider.
 //
@@ -93,4 +93,24 @@ export async function hentDag(dato: string): Promise<VeoBooking[] | null> {
     return null;
   }
   return ((data ?? []) as unknown as Raekke[]).map((r) => tilBooking(r, true));
+}
+
+// Holdene i fortrinsrækkefølge, som de er sat i Admin. Kan tabellen ikke læses,
+// eller er den tom, bruges standardlisten, så bookingsiden stadig virker.
+export async function hentHold(): Promise<string[]> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("veo_hold")
+      .select("navn")
+      .order("raekkefoelge");
+    if (error) {
+      console.error(`Kunne ikke hente Veo-hold: ${error.message}`);
+      return [...STANDARD_HOLD];
+    }
+    const navne = ((data ?? []) as { navn: string }[]).map((r) => r.navn);
+    return navne.length ? navne : [...STANDARD_HOLD];
+  } catch (e) {
+    console.error(`Kunne ikke hente Veo-hold: ${e instanceof Error ? e.message : String(e)}`);
+    return [...STANDARD_HOLD];
+  }
 }

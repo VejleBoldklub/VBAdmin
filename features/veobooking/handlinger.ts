@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabasePublic } from "@/lib/supabase-public";
 import { ipHash } from "@/features/lokalebooking/ip";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentDag } from "./data";
+import { hentDag, hentHold } from "./data";
 import {
   erHold,
   FOERSTE,
@@ -83,7 +83,7 @@ type Raekke = {
 
 // Kontrollerer en indtastning og laver den om til en databaserække, eller
 // returnerer en fejl, brugeren kan forstå.
-function kontroller(raa: unknown, nyBooking: boolean): Raekke | string {
+function kontroller(raa: unknown, nyBooking: boolean, alleHold: readonly string[]): Raekke | string {
   const i = (raa ?? {}) as Record<string, unknown>;
   const hold = tekst(i.hold, 40);
   const dato = tekst(i.dato, 10);
@@ -96,7 +96,7 @@ function kontroller(raa: unknown, nyBooking: boolean): Raekke | string {
   const navn = tekst(i.navn, 60);
   const mobil = normalTlf(tekst(i.mobil, 30));
 
-  if (!erHold(hold)) return "Vælg et hold.";
+  if (!erHold(hold, alleHold)) return "Vælg et hold.";
   if (!/^\d{4}-\d\d-\d\d$/.test(dato) || Number.isNaN(Date.parse(`${dato}T00:00:00Z`)))
     return "Vælg en dato.";
   const iDag = danskTid(new Date()).dato;
@@ -165,12 +165,12 @@ function kortDato(dato: string): string {
 }
 
 // Fortæller, hvad bookingen fik, set fra databasen efter at den er gemt.
-async function resultatTekst(id: string, r: Raekke, rettet: boolean): Promise<string> {
+async function resultatTekst(id: string, r: Raekke, rettet: boolean, alleHold: readonly string[]): Promise<string> {
   const hvad = `${r.hold} mod ${r.modstander}, ${kortDato(r.dato)} kl. ${visKl(r.start_kl)}–${visKl(r.slut_kl)}`;
   const dag = await hentDag(r.dato);
   const denne = dag?.find((b) => b.id === id);
   if (!dag || !denne) return `${rettet ? "Ændret" : "Booket"}: ${hvad}`;
-  const { plads, mister } = virkning(denne, dag);
+  const { plads, mister } = virkning(denne, dag, alleHold);
   if (plads.venteliste) return `På venteliste som nr. ${plads.nr}: ${hvad}`;
   const ramt = mister.length
     ? ` ${mister.map((x) => `${x.hold} (${x.navn}, ${x.mobil})`).join(" og ")} er rykket på venteliste. Giv dem besked.`
@@ -182,7 +182,8 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
   const rettelse = typeof id === "string" && id !== "";
   if (rettelse && !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, fejl: GENERISK };
 
-  const r = kontroller(indtastning, !rettelse);
+  const alleHold = await hentHold();
+  const r = kontroller(indtastning, !rettelse, alleHold);
   if (typeof r === "string") return { ok: false, fejl: r };
 
   const stop = await spaerret();
@@ -202,7 +203,7 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
     if (!data?.length)
       return { ok: false, fejl: "Bookingen er blevet slettet af en anden. Tryk Annullér, og book igen." };
     revalidatePath(STI);
-    return { ok: true, besked: await resultatTekst(id, r, true) };
+    return { ok: true, besked: await resultatTekst(id, r, true, alleHold) };
   }
 
   const { data, error } = await supabaseAdmin.from("veo_bookinger").insert(r).select("id").single();
@@ -211,7 +212,7 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
     return { ok: false, fejl: GENERISK };
   }
   revalidatePath(STI);
-  return { ok: true, besked: await resultatTekst(data.id as string, r, false) };
+  return { ok: true, besked: await resultatTekst(data.id as string, r, false, alleHold) };
 }
 
 // Et helt kampprogram på én gang. Hver kamp kontrolleres for sig, og de gyldige
@@ -220,9 +221,10 @@ export async function importerVeoKampe(kampe: unknown): Promise<Svar> {
   if (!Array.isArray(kampe) || kampe.length === 0) return { ok: false, fejl: "Vælg mindst én kamp." };
   if (kampe.length > 60) return { ok: false, fejl: "Højst 60 kampe ad gangen." };
 
+  const alleHold = await hentHold();
   const raekker: Raekke[] = [];
   for (const k of kampe) {
-    const r = kontroller(k, true);
+    const r = kontroller(k, true, alleHold);
     if (typeof r === "string") {
       const navn = tekst((k as Record<string, unknown>)?.modstander, 60);
       return { ok: false, fejl: `${navn ? navn + ": " : ""}${r} Intet er booket.` };

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentVeoBookinger } from "@/features/veobooking/data";
+import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoSide from "@/components/veobooking/veo-side";
 
 // Trænernes bookingside til klubbens to Veo-kameraer.
@@ -29,13 +29,14 @@ function dageSiden(dato: string, dage: number): string {
 
 export default async function VeoBookingPage() {
   const iDag = danskTid(new Date()).dato;
+  const hold = await hentHold();
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
 
   return (
     <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
       <div className="mx-auto w-full max-w-6xl">
         <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et Veo-kamera</h1>
-        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} kunneIkkeLaese={!r.ok} />
+        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold} kunneIkkeLaese={!r.ok} />
       </div>
     </main>
   );

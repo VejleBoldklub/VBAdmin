@@ -61,6 +61,14 @@ const modules: Modulkort[] = [
     index: 5,
     modul: "vejledninger",
   },
+  {
+    title: "VEO-booking",
+    description: "Holdene og deres fortrinsret til klubbens to Veo-kameraer.",
+    status: "Aktiv",
+    href: "/admin/veobooking",
+    index: 6,
+    modul: "veobooking",
+  },
   // Administration står ALTID sidst og har det højeste nummer. Et nyt modul
   // indsættes lige over denne, og Administrations nummer rykker én op.
   {
@@ -68,7 +76,7 @@ const modules: Modulkort[] = [
     description: "Administrér brugere, roller og systemindstillinger.",
     status: "Aktiv",
     href: "/admin/administration",
-    index: 6,
+    index: 7,
     kunAdministrator: true,
   },
 ];

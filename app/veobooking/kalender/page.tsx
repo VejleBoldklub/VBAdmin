@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentVeoBookinger } from "@/features/veobooking/data";
+import { hentHold, hentVeoBookinger } from "@/features/veobooking/data";
 import VeoSide from "@/components/veobooking/veo-side";
 
 // Offentlig kalender over Veo-bookingerne, til at dele på klubbens Facebook.
@@ -22,6 +22,7 @@ export const metadata: Metadata = {
 
 export default async function VeoKalenderPage() {
   const iDag = danskTid(new Date()).dato;
+  const hold = await hentHold();
   const r = await hentVeoBookinger(iDag, false);
 
   return (
@@ -32,7 +33,7 @@ export default async function VeoKalenderPage() {
         <p className="mb-5 mt-1.5 text-sm leading-6 text-slate-600">
           Kampe, som klubbens hold har booket et af de to Veo-kameraer til.
         </p>
-        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} kunLaes kunneIkkeLaese={!r.ok} />
+        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold} kunLaes kunneIkkeLaese={!r.ok} />
       </div>
     </main>
   );
