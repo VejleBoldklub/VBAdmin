@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { danskTid } from "@/features/lokalebooking/regler";
+import { hentVeoBookinger } from "@/features/veobooking/data";
+import VeoSide from "@/components/veobooking/veo-side";
+
+// Trænernes bookingside til klubbens to Veo-kameraer.
+//
+// Vises i en iframe på klubbens hjemmeside bag Trænerlogin, ligesom
+// lokalebookingen. Siden tegner derfor hverken logo eller adminskal. Adressen er
+// ikke hemmelig, og Trænerlogin er ingen spærre: se features/veobooking/.
+//
+// Navn og mobil på den, der har booket, står på siden, så to hold kan finde
+// hinanden, når kameraerne er optaget. Den offentlige kalender på
+// /veobooking/kalender viser dem ikke.
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Book et Veo-kamera · Vejle Boldklub",
+  robots: { index: false, follow: false },
+};
+
+// Tidligere bookinger kan vises med "Vis tidligere". Et kvartal tilbage er nok.
+function dageSiden(dato: string, dage: number): string {
+  const d = new Date(`${dato}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - dage);
+  return d.toISOString().slice(0, 10);
+}
+
+export default async function VeoBookingPage() {
+  const iDag = danskTid(new Date()).dato;
+  const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
+
+  return (
+    <main className="min-h-screen bg-white px-3 py-3 text-slate-950 sm:px-4 sm:py-4">
+      <div className="mx-auto w-full max-w-6xl">
+        <h1 className="mb-4 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">Book et Veo-kamera</h1>
+        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} kunneIkkeLaese={!r.ok} />
+      </div>
+    </main>
+  );
+}

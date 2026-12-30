@@ -1,0 +1,548 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  HOLD,
+  klampet,
+  minutter,
+  normalTlf,
+  TRANSPORT,
+  virkning,
+  visKl,
+  visTlf,
+  type VeoBooking,
+} from "@/features/veobooking/koe";
+import {
+  fortrydVeoSletning,
+  gemVeoBooking,
+  sletVeoBooking,
+  type Indtastning,
+  type Svar,
+} from "@/features/veobooking/handlinger";
+import { mandagForUge, naboUge, ugeNoegleForDato, ugensDatoer, ugeTitel } from "@/features/lokalebooking/uge";
+import UgePlan from "./uge-plan";
+import { FELT, huskKontakt, laesKontakt, MAERKAT, TIDER } from "./faelles";
+import BookingListe from "./booking-liste";
+import KampImport from "./kamp-import";
+
+type Props = {
+  bookinger: VeoBooking[];
+  iDag: string;
+  // Den offentlige kalender: ingen formular, ingen knapper, ingen kontakter.
+  kunLaes?: boolean;
+  kunneIkkeLaese?: boolean;
+};
+
+const NAV =
+  "rounded-lg border border-slate-300 px-3 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700";
+
+const TOM: Indtastning = {
+  hold: "",
+  dato: "",
+  sted: "hjemme",
+  modstander: "",
+  start: "",
+  slut: "",
+  kampStart: "",
+  kampSlut: "",
+  navn: "",
+  mobil: "",
+};
+
+function kortDag(dato: string): string {
+  return new Intl.DateTimeFormat("da-DK", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(`${dato}T00:00:00Z`)
+  );
+}
+
+function og(l: string[]): string {
+  return l.length > 1 ? `${l.slice(0, -1).join(", ")} og ${l.at(-1)}` : (l[0] ?? "");
+}
+
+export default function VeoSide({ bookinger, iDag, kunLaes, kunneIkkeLaese }: Props) {
+  const router = useRouter();
+  const [uge, setUge] = useState(() => ugeNoegleForDato(iDag));
+  const [v, setV] = useState<Indtastning>(TOM);
+  const [retId, setRetId] = useState<string | null>(null);
+  const [fejl, setFejl] = useState("");
+  const [toast, setToast] = useState<{ tekst: string; fortryd?: string } | null>(null);
+  const [venter, start] = useTransition();
+  const formRef = useRef<HTMLElement>(null);
+
+  // Navn, mobil og hold huskes i browseren. Klubbens hjemmeside fortæller ikke
+  // iframen, hvem der er logget ind, så det er det nærmeste, vi kommer.
+  useEffect(() => {
+    if (kunLaes) return;
+    const k = laesKontakt();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage findes først i browseren
+    setV((f) => ({ ...f, navn: k.navn, mobil: visTlf(k.mobil), hold: erGyldigtHold(k.hold) ? k.hold : "" }));
+  }, [kunLaes]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.fortryd ? 15000 : 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const datoer = ugensDatoer(mandagForUge(uge)!);
+  const ude = v.sted === "ude";
+
+  const saet = (felt: keyof Indtastning, vaerdi: string) => {
+    setFejl("");
+    setV((f) => {
+      const n = { ...f, [felt]: vaerdi };
+      // Ved en udekamp foreslås kameraets tid ud fra kampen, med transport.
+      if (n.sted === "ude" && (felt === "kampStart" || felt === "kampSlut" || felt === "sted")) {
+        if (felt === "kampStart" && vaerdi && !n.kampSlut) n.kampSlut = klampet(minutter(vaerdi) + 120);
+        const forTid = f.kampStart && f.start ? minutter(f.kampStart) - minutter(f.start) : TRANSPORT;
+        const efterTid = f.kampSlut && f.slut ? minutter(f.slut) - minutter(f.kampSlut) : TRANSPORT;
+        if (felt === "sted") {
+          n.kampStart = f.start;
+          n.kampSlut = f.slut;
+          n.start = f.start ? klampet(minutter(f.start) - TRANSPORT) : "";
+          n.slut = f.slut ? klampet(minutter(f.slut) + TRANSPORT) : "";
+        } else {
+          if (n.kampStart) n.start = klampet(minutter(n.kampStart) - forTid);
+          if (n.kampSlut) n.slut = klampet(minutter(n.kampSlut) + efterTid);
+        }
+      }
+      if (n.sted === "hjemme" && felt === "sted") {
+        n.start = f.kampStart || f.start;
+        n.slut = f.kampSlut || f.slut;
+        n.kampStart = n.kampSlut = "";
+      }
+      if (n.sted === "hjemme" && felt === "start" && vaerdi && !n.slut) n.slut = klampet(minutter(vaerdi) + 120);
+      return n;
+    });
+    if (felt === "dato" && /^\d{4}-\d\d-\d\d$/.test(vaerdi)) setUge(ugeNoegleForDato(vaerdi));
+  };
+
+  const svar = (s: Svar, efter?: () => void, fortryd?: string) => {
+    if (s.ok) {
+      setToast({ tekst: s.besked, fortryd });
+      efter?.();
+      router.refresh();
+    } else {
+      setFejl(s.fejl);
+    }
+  };
+
+  const nulstil = () => {
+    setRetId(null);
+    setFejl("");
+    const k = laesKontakt();
+    setV({ ...TOM, hold: v.hold, navn: k.navn || v.navn, mobil: visTlf(k.mobil) || v.mobil });
+  };
+
+  const gem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const fejlTekst = tjekFormular(v, iDag, !retId);
+    if (fejlTekst) return setFejl(fejlTekst);
+    const id = retId;
+    start(async () => {
+      const s = await gemVeoBooking({ ...v, mobil: normalTlf(v.mobil) }, id ?? "");
+      svar(s, () => {
+        if (!id) huskKontakt(v.navn, normalTlf(v.mobil), v.hold);
+        setUge(ugeNoegleForDato(v.dato));
+        nulstil();
+      });
+    });
+  };
+
+  const ret = (b: VeoBooking) => {
+    if (venter) return;
+    setRetId(b.id);
+    setFejl("");
+    setV({
+      hold: b.hold,
+      dato: b.dato,
+      sted: b.sted,
+      modstander: b.modstander,
+      start: b.start,
+      slut: b.slut,
+      kampStart: b.kampStart ?? "",
+      kampSlut: b.kampSlut ?? "",
+      navn: b.navn ?? "",
+      mobil: visTlf(b.mobil),
+    });
+    formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+
+  const slet = (b: VeoBooking) => {
+    if (venter) return;
+    start(async () => {
+      const s = await sletVeoBooking(b.id);
+      svar(s, () => {
+        if (retId === b.id) nulstil();
+      }, b.id);
+    });
+  };
+
+  const fortryd = (id: string) => {
+    setToast(null);
+    start(async () => svar(await fortrydVeoSletning(id)));
+  };
+
+  // Hvad sker der, hvis bookingen gemmes? Regnes på samme måde som på serveren.
+  const status = useMemo(() => {
+    if (kunLaes) return "";
+    if (!v.dato || !v.start || !v.slut) return "Vælg dato og tid for at se, om der er et kamera ledigt.";
+    if (v.start >= v.slut) return "Sluttidspunktet skal ligge efter starttidspunktet.";
+    const gammel = bookinger.find((x) => x.id === retId);
+    const ny: VeoBooking = {
+      id: retId ?? "ny",
+      hold: v.hold,
+      dato: v.dato,
+      sted: ude ? "ude" : "hjemme",
+      modstander: v.modstander,
+      start: v.start,
+      slut: v.slut,
+      kampStart: null,
+      kampSlut: null,
+      oprettet: gammel?.oprettet ?? "9999",
+    };
+    const dag = kortDag(v.dato);
+    const samtidig = bookinger.filter(
+      (x) => x.id !== ny.id && x.dato === ny.dato && x.start < ny.slut && x.slut > ny.start
+    );
+    const navne = og(samtidig.map((x) => `${x.hold} kl. ${visKl(x.start)}–${visKl(x.slut)}`));
+    if (!v.hold)
+      return samtidig.length
+        ? `Allerede booket ${dag}: ${navne}. Vælg hold for at se, om I får et kamera.`
+        : `Begge kameraer er ledige ${dag} i tidsrummet.`;
+    const { plads, mister } = virkning(ny, bookinger);
+    const kontakt = (l: VeoBooking[]) => og(l.map((x) => `${x.hold} (${x.navn}, ${visTlf(x.mobil)})`));
+    if (plads.venteliste)
+      return `!Begge kameraer er optaget ${dag}. I kommer på venteliste som nr. ${plads.nr} efter ${kontakt(plads.foran)}.`;
+    if (mister.length)
+      return `!${v.hold} har fortrinsret og får et kamera ${dag}. På venteliste kommer ${kontakt(mister)}. Giv dem besked.`;
+    return samtidig.length ? `I får et kamera ${dag}. Samtidig: ${navne}.` : `Begge kameraer er ledige ${dag} i tidsrummet.`;
+  }, [bookinger, v, ude, retId, kunLaes]);
+
+  const advarsel = status.startsWith("!");
+
+  return (
+    <>
+      {kunneIkkeLaese && (
+        <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+          Bookingerne kunne ikke hentes lige nu. Prøv at genindlæse siden om lidt.
+        </p>
+      )}
+
+      <div className={kunLaes ? "" : "grid gap-5 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]"}>
+        {!kunLaes && (
+          <section ref={formRef} className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+            <h2 className="text-lg font-bold tracking-tight text-slate-950">
+              {retId ? "Ret booking" : "Ny booking"}
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Du booker en tid, ikke et bestemt kamera. Klubben har to. Er der flere bookinger på samme tid, går de
+              ældste hold forrest: {HOLD.join(", ")}. Resten kommer på venteliste.
+            </p>
+
+            <form onSubmit={gem} noValidate className="mt-4 grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="hold" className={MAERKAT}>
+                  Hold
+                </label>
+                <select id="hold" className={`${FELT} mt-1`} value={v.hold} onChange={(e) => saet("hold", e.target.value)}>
+                  <option value="">Vælg hold</option>
+                  {HOLD.map((h) => (
+                    <option key={h}>{h}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="dato" className={MAERKAT}>
+                  Dato
+                </label>
+                <input
+                  id="dato"
+                  type="date"
+                  className={`${FELT} mt-1`}
+                  value={v.dato}
+                  min={retId ? undefined : iDag}
+                  onChange={(e) => saet("dato", e.target.value)}
+                />
+              </div>
+
+              <fieldset className="col-span-2">
+                <legend className={MAERKAT}>Hjemme eller ude</legend>
+                <div className="mt-1 grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300">
+                  {(["hjemme", "ude"] as const).map((s) => (
+                    <label
+                      key={s}
+                      className={`cursor-pointer py-2 text-center text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-red-700 ${
+                        v.sted === s ? "bg-red-700 text-white" : "bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="sted"
+                        value={s}
+                        checked={v.sted === s}
+                        onChange={() => saet("sted", s)}
+                        className="sr-only"
+                      />
+                      {s === "hjemme" ? "Hjemme" : "Ude"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <div className="col-span-2">
+                <label htmlFor="mod" className={MAERKAT}>
+                  Modstander
+                </label>
+                <input
+                  id="mod"
+                  maxLength={60}
+                  autoComplete="off"
+                  className={`${FELT} mt-1`}
+                  value={v.modstander}
+                  onChange={(e) => saet("modstander", e.target.value)}
+                />
+              </div>
+
+              <TidVaelger
+                id="start"
+                label={ude ? "Kampstart" : "Start"}
+                vaerdi={ude ? v.kampStart : v.start}
+                saet={(x) => saet(ude ? "kampStart" : "start", x)}
+              />
+              <TidVaelger
+                id="slut"
+                label={ude ? "Kampslut" : "Slut"}
+                vaerdi={ude ? v.kampSlut : v.slut}
+                saet={(x) => saet(ude ? "kampSlut" : "slut", x)}
+              />
+
+              {ude && (
+                <fieldset className="col-span-2 rounded-lg bg-slate-50 p-3">
+                  <legend className="sr-only">Kamera reserveret</legend>
+                  <p className="text-sm font-semibold text-slate-800">Kamera reserveret</p>
+                  <p className="mt-0.5 text-xs leading-5 text-slate-600">
+                    Foreslået halvanden time før og efter kampen til transport. Ret tiderne, hvis turen er kortere eller
+                    længere.
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-3">
+                    <TidVaelger id="fra" label="Fra" vaerdi={v.start} saet={(x) => saet("start", x)} />
+                    <TidVaelger id="til" label="Til" vaerdi={v.slut} saet={(x) => saet("slut", x)} />
+                  </div>
+                </fieldset>
+              )}
+
+              <div>
+                <label htmlFor="navn" className={MAERKAT}>
+                  Dit navn
+                </label>
+                <input
+                  id="navn"
+                  maxLength={60}
+                  autoComplete="name"
+                  className={`${FELT} mt-1`}
+                  value={v.navn}
+                  onChange={(e) => saet("navn", e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="mobil" className={MAERKAT}>
+                  Mobilnummer
+                </label>
+                <input
+                  id="mobil"
+                  type="tel"
+                  maxLength={20}
+                  autoComplete="tel"
+                  className={`${FELT} mt-1`}
+                  value={v.mobil}
+                  onChange={(e) => saet("mobil", e.target.value)}
+                />
+              </div>
+
+              <p
+                role="status"
+                className={`col-span-2 rounded-lg px-3 py-2 text-sm ${
+                  advarsel ? "bg-red-50 font-semibold text-red-900" : "bg-slate-50 text-slate-700"
+                }`}
+              >
+                {advarsel ? status.slice(1) : status}
+              </p>
+
+              {fejl && (
+                <p role="alert" className="col-span-2 text-sm font-semibold text-red-700">
+                  {fejl}
+                </p>
+              )}
+
+              <div className="col-span-2 flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={venter || kunneIkkeLaese}
+                  className="rounded-lg bg-red-700 px-4 py-2.5 text-sm! font-bold! text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:opacity-60"
+                >
+                  {venter ? "Gemmer …" : retId ? "Gem ændring" : advarsel && status.includes("venteliste som") ? "Skriv på venteliste" : "Book tiden"}
+                </button>
+                {retId && (
+                  <>
+                    <button type="button" onClick={nulstil} disabled={venter} className={NAV}>
+                      Annullér
+                    </button>
+                    <button
+                      type="button"
+                      disabled={venter}
+                      onClick={() => {
+                        const b = bookinger.find((x) => x.id === retId);
+                        if (b) slet(b);
+                      }}
+                      className={NAV}
+                    >
+                      Slet booking
+                    </button>
+                  </>
+                )}
+              </div>
+            </form>
+          </section>
+        )}
+
+        <section>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-bold text-slate-950">{ugeTitel(uge)}</p>
+            <div className="flex items-center gap-2">
+              <button type="button" className={NAV} onClick={() => setUge(naboUge(uge, -1))}>
+                ← Forrige
+              </button>
+              <button type="button" className={NAV} onClick={() => setUge(ugeNoegleForDato(iDag))}>
+                I dag
+              </button>
+              <button type="button" className={NAV} onClick={() => setUge(naboUge(uge, 1))}>
+                Næste →
+              </button>
+            </div>
+          </div>
+          <div className="mt-3">
+            <UgePlan
+              datoer={datoer}
+              bookinger={bookinger}
+              iDag={iDag}
+              vaelgBooking={kunLaes ? undefined : ret}
+              vaelgDag={
+                kunLaes
+                  ? undefined
+                  : (d) => {
+                      saet("dato", d);
+                      formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    }
+              }
+            />
+          </div>
+        </section>
+      </div>
+
+      {!kunLaes && (
+        <div className="mt-6">
+          <KampImport
+            bookinger={bookinger}
+            iDag={iDag}
+            deaktiveret={!!kunneIkkeLaese}
+            efterImport={(forsteDato) => {
+              setUge(ugeNoegleForDato(forsteDato));
+              router.refresh();
+            }}
+            visBesked={(tekst) => setToast({ tekst })}
+          />
+        </div>
+      )}
+
+      <div className="mt-6">
+        <BookingListe
+          bookinger={bookinger}
+          iDag={iDag}
+          ret={kunLaes ? undefined : ret}
+          slet={kunLaes ? undefined : slet}
+          optaget={venter}
+        />
+      </div>
+
+      {toast && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 py-2 pl-4 pr-2 text-sm text-white shadow-lg"
+        >
+          <span>{toast.tekst}</span>
+          {toast.fortryd ? (
+            <button
+              type="button"
+              onClick={() => fortryd(toast.fortryd!)}
+              className="rounded-lg bg-white px-3 py-1.5 text-sm! font-bold! text-slate-900 hover:bg-slate-100"
+            >
+              Fortryd
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Luk"
+              onClick={() => setToast(null)}
+              className="rounded-lg px-2 py-1 text-lg! leading-none text-slate-300 hover:text-white"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+function erGyldigtHold(h: string): boolean {
+  return HOLD.some((x) => x === h);
+}
+
+function tjekFormular(v: Indtastning, iDag: string, ny: boolean): string {
+  if (!v.hold) return "Vælg et hold.";
+  if (!v.dato) return "Vælg en dato.";
+  if (ny && v.dato < iDag) return "Datoen er passeret. Vælg en kommende dato.";
+  if (!v.modstander.trim()) return "Skriv modstanderen.";
+  if (v.sted === "ude") {
+    if (!v.kampStart || !v.kampSlut) return "Vælg kampstart og kampslut.";
+    if (v.kampStart >= v.kampSlut) return "Kampslut skal ligge efter kampstart.";
+    if (!v.start || v.start > v.kampStart) return "Kameraet skal være reserveret fra senest kampstart.";
+    if (!v.slut || v.slut < v.kampSlut) return "Kameraet skal være reserveret til mindst kampslut.";
+  } else {
+    if (!v.start || !v.slut) return "Vælg start og slut.";
+    if (v.start >= v.slut) return "Sluttidspunktet skal ligge efter starttidspunktet.";
+  }
+  if (v.navn.trim().length < 2) return "Skriv dit navn, så de andre hold kan kontakte dig.";
+  if (!normalTlf(v.mobil)) return "Skriv et mobilnummer med 8 cifre.";
+  return "";
+}
+
+function TidVaelger({
+  id,
+  label,
+  vaerdi,
+  saet,
+}: {
+  id: string;
+  label: string;
+  vaerdi: string;
+  saet: (v: string) => void;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className={MAERKAT}>
+        {label}
+      </label>
+      <select id={id} className={`${FELT} mt-1`} value={vaerdi} onChange={(e) => saet(e.target.value)}>
+        <option value="">Vælg</option>
+        {TIDER.map((t) => (
+          <option key={t} value={t}>
+            {visKl(t)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
