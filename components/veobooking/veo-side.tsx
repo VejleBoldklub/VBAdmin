@@ -59,6 +59,8 @@ type Props = {
   // Alle kommende ubookede kampe, også for hold, hvis kampe ikke vises. Bruges
   // til at advare, når holdet allerede har en kamp den dag.
   dublettjek?: KalenderKamp[];
+  // Adressen på VEO-vejledningen, når den er publiceret.
+  vejledning?: string;
 };
 
 const NAV =
@@ -104,6 +106,7 @@ export default function VeoSide({
   kampe: alleKampe = [],
   kameraTid: kt = STANDARD_KAMERATID,
   dublettjek = [],
+  vejledning,
 }: Props) {
   const kampe = alleKampe.filter((k) => !k.fravalgt);
   const fravalgte = alleKampe.filter((k) => k.fravalgt);
@@ -407,6 +410,19 @@ export default function VeoSide({
             prioritering, hvem der får dem. Book senest {fristDage}{" "}
             {fristDage === 1 ? "dag" : "dage"} før kampen for at bruge jeres
             fortrinsret.
+            {vejledning && (
+              <>
+                {" "}
+                <a
+                  href={vejledning}
+                  target="_blank"
+                  rel="noopener"
+                  className="font-semibold text-red-700 underline hover:text-red-800"
+                >
+                  Læs vejledningen
+                </a>
+              </>
+            )}
           </p>
           {!aaben && (
             <button

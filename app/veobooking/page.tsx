@@ -5,6 +5,8 @@ import {
   hentIndstillinger,
   hentHold,
   hentKampe,
+  VEO_VEJLEDNING,
+  veoVejledningPubliceret,
   hentVeoBookinger,
 } from "@/features/veobooking/data";
 import { maaSeTraenerside } from "@/features/veobooking/kun-traenerlogin";
@@ -42,7 +44,7 @@ export default async function VeoBookingPage() {
   }
 
   const iDag = danskTid(new Date()).dato;
-  const [hold, ind] = await Promise.all([hentHold(), hentIndstillinger()]);
+  const [hold, ind, vejledning] = await Promise.all([hentHold(), hentIndstillinger(), veoVejledningPubliceret()]);
   const r = await hentVeoBookinger(dageSiden(iDag, 90), true);
 
   const kampe = await hentKampe(iDag, hold.visKampe);
@@ -72,6 +74,7 @@ export default async function VeoBookingPage() {
           kameraTid={ind.kameraTid}
           kampe={kampe.vis}
           dublettjek={kampe.alle}
+          vejledning={vejledning ? `/guides/${VEO_VEJLEDNING}` : undefined}
           kunneIkkeLaese={!r.ok}
         />
       </div>
