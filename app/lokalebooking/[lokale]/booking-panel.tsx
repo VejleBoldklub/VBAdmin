@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { gemKontakt, laesKontakt, type HuskedeKontakt } from "@/features/lokalebooking/husk-kontakt";
 import { foreslaaSlut, type DagBooking, type Slot } from "@/features/lokalebooking/gitter";
 import {
   TOM_INDTASTNING,
@@ -86,6 +87,18 @@ export default function BookingPanel({
   // hydrering vinder brugerens egen indtastning, som den skal.
   const [redigeret, setRedigeret] = useState<Indtastning | null>(null);
 
+  // Navn, mail, mobil og hold fra sidste vellykkede booking på denne enhed.
+  // Læses først efter hydrering, fordi localStorage ikke findes på serveren.
+  const [huskede, setHuskede] = useState<Partial<HuskedeKontakt>>({});
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage findes først i browseren
+    setHuskede(laesKontakt());
+  }, []);
+  const tom: Indtastning = { ...TOM_INDTASTNING, ...huskede };
+
+  // Det, der sidst blev sendt. Gemmes som huskede oplysninger, når svaret er ok.
+  const sendt = useRef<HuskedeKontakt | null>(null);
+
   // Hvilket svar brugeren har lukket med "Book en mere". useActionState har ingen
   // nulstilling, så svaret gemmes væk frem for at blive kastet bort — og et NYT
   // svar vises igen af sig selv, fordi det er et andet objekt end det lukkede.
@@ -100,7 +113,24 @@ export default function BookingPanel({
     setAflys((forrige) => ({ booking, n: (forrige?.n ?? 0) + 1 }));
 
   const indtastning: Indtastning =
-    redigeret ?? (resultat.tilstand === "fejl" ? resultat.vaerdier : TOM_INDTASTNING);
+    redigeret ?? (resultat.tilstand === "fejl" ? resultat.vaerdier : tom);
+
+  useEffect(() => {
+    if (resultat.tilstand === "ok" && sendt.current) {
+      gemKontakt(sendt.current);
+      setHuskede(sendt.current);
+      sendt.current = null;
+    }
+  }, [resultat]);
+
+  const send = (fd: FormData) => {
+    const felt = (n: string) => {
+      const v = fd.get(n);
+      return typeof v === "string" ? v.trim() : "";
+    };
+    sendt.current = { navn: felt("navn"), email: felt("email"), mobil: felt("mobil"), hold: felt("hold") };
+    formAction(fd);
+  };
 
   const visning: OpretResultat = resultat === lukketSvar ? { tilstand: "uroert" } : resultat;
 
@@ -293,12 +323,14 @@ export default function BookingPanel({
           }
           minDato={iDag}
           maksDato={maksDato}
-          formAction={formAction}
+          formAction={send}
           resultat={visning}
           venter={venter}
           luk={luk}
           nulstil={() => {
-            setRedigeret(TOM_INDTASTNING);
+            // Kontaktoplysningerne bliver stående, så næste booking kun kræver
+            // tid og formål.
+            setRedigeret({ ...tom, ...huskede });
             setLukketSvar(resultat);
           }}
         />
