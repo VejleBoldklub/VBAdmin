@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  kampLaengde,
+  kampSlutMin,
   pladser,
   minutter,
   visKl,
@@ -188,8 +188,7 @@ export default function UgePlan({
   kampe = [],
   vaelgKamp,
 }: Props) {
-  const kampSlut = (k: KalenderKamp) =>
-    Math.min(24 * 60, minutter(k.kl) + kampLaengde(k.hold));
+  const kampSlut = (k: KalenderKamp) => kampSlutMin(k);
 
   const dage = datoer.map((dato) => {
     const dag = bookinger.filter((b) => b.dato === dato);

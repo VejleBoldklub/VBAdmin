@@ -213,29 +213,34 @@ export async function hentFristDage(): Promise<number> {
   return (await hentIndstillinger()).fristDage;
 }
 
-// Kampe fra DBU for de hold, der har "Vis kampe i kalender", som ikke er
-// booket endnu og har et klokkeslæt. Vises i kalenderen, så de kan bookes med
-// ét klik.
-export async function hentUbookedeKampe(
+// Kommende kampe, som ikke er booket endnu og har et klokkeslæt: fra DBU og
+// dem, der er skrevet ind i Admin.
+//
+// - vis: dem, der står i kalenderen, så de kan bookes med ét klik. Det er
+//   kampe for hold med "Vis kampe i kalender", alle kampe skrevet ind i Admin og
+//   kampe, Admin har valgt at bruge ("Brug den").
+// - alle: også de andre holds kampe fra DBU. Bruges kun til at advare, når
+//   nogen opretter en kamp eller booking, holdet allerede har den dag.
+export type Kampe = { vis: KalenderKamp[]; alle: KalenderKamp[] };
+
+export async function hentKampe(
   fra: string,
-  hold: readonly string[],
-): Promise<KalenderKamp[]> {
-  if (!hold.length) return [];
+  visHold: readonly string[],
+): Promise<Kampe> {
   try {
     const [{ data: kampe, error }, { data: bookede, error: fejl2 }] =
       await Promise.all([
         supabaseAdmin
           .from("veo_kampe")
           .select(
-            "id,kampnr,hold,dato,kl,sted,modstander,spillested,fravalgt,fravalgt_af",
+            "id,kampnr,hold,dato,kl,kl_slut,sted,modstander,spillested,fravalgt,fravalgt_af,manuel,vis_altid",
           )
           .is("forsvundet", null)
           .not("kl", "is", null)
           .gte("dato", fra)
-          .in("hold", [...hold])
           .order("dato")
           .order("kl")
-          .limit(500),
+          .limit(1500),
         supabaseAdmin
           .from("veo_bookinger")
           .select("kamp_id")
@@ -245,28 +250,99 @@ export async function hentUbookedeKampe(
       ]);
     if (error || fejl2) {
       console.error(`Kunne ikke hente VEO-kampe: ${(error ?? fejl2)?.message}`);
-      return [];
+      return { vis: [], alle: [] };
     }
     const taget = new Set(
       ((bookede ?? []) as { kamp_id: string }[]).map((b) => b.kamp_id),
     );
-    type Raekke = Omit<KalenderKamp, "kl" | "fravalgtAf"> & {
+    type Raekke = Omit<KalenderKamp, "kl" | "fravalgtAf" | "slut"> & {
       kl: string;
+      vis_altid: boolean | null;
+      kl_slut: string | null;
       fravalgt_af: string | null;
     };
-    return ((kampe ?? []) as Raekke[])
+    const alle = ((kampe ?? []) as Raekke[])
       .filter((k) => !taget.has(k.id))
-      .map(({ fravalgt_af, ...k }) => ({
+      .map(({ fravalgt_af, kl_slut, vis_altid, ...k }) => ({
         ...k,
+        visAltid: !!vis_altid,
         kl: k.kl.slice(0, 5),
+        slut: kl_slut ? kl_slut.slice(0, 5) : null,
+        manuel: !!k.manuel,
         fravalgtAf: fravalgt_af,
       }));
+    const vises = new Set(visHold);
+    return {
+      vis: alle.filter((k) => k.manuel || k.visAltid || vises.has(k.hold)),
+      alle,
+    };
   } catch (e) {
     console.error(
       `Kunne ikke hente VEO-kampe: ${e instanceof Error ? e.message : String(e)}`,
     );
+    return { vis: [], alle: [] };
+  }
+}
+
+// En kamp skrevet ind i Admin, også når den er booket. Til listen i Admin.
+export type ManuelKamp = {
+  id: string;
+  hold: string;
+  dato: string;
+  kl: string;
+  slut: string | null;
+  sted: Sted;
+  modstander: string;
+  // En kamp fra DBU, som nattens hentning mener kan være den samme.
+  muligDublet: KalenderKamp | null;
+};
+
+export async function hentManuelleKampe(fra: string): Promise<ManuelKamp[]> {
+  const { data, error } = await supabaseAdmin
+    .from("veo_kampe")
+    .select("id,hold,dato,kl,kl_slut,sted,modstander,mulig_dublet")
+    .eq("manuel", true)
+    .is("forsvundet", null)
+    .gte("dato", fra)
+    .order("dato")
+    .order("kl")
+    .limit(300);
+  if (error) {
+    console.error(`Kunne ikke hente manuelle VEO-kampe: ${error.message}`);
     return [];
   }
+  type R = {
+    id: string;
+    hold: string;
+    dato: string;
+    kl: string | null;
+    kl_slut: string | null;
+    sted: Sted;
+    modstander: string;
+    mulig_dublet: string | null;
+  };
+  const raekker = (data ?? []) as R[];
+  const aaben = (x: string | null) => (x && !x.startsWith("nej:") ? x : null);
+  const dubletIder = raekker.map((r) => aaben(r.mulig_dublet)).filter((x): x is string => !!x);
+  const dubletter = new Map<string, KalenderKamp>();
+  if (dubletIder.length) {
+    const { data: d } = await supabaseAdmin
+      .from("veo_kampe")
+      .select("id,kampnr,hold,dato,kl,sted,modstander,spillested")
+      .in("id", dubletIder);
+    for (const k of (d ?? []) as (KalenderKamp & { kl: string | null })[])
+      dubletter.set(k.id, { ...k, kl: (k.kl ?? "00:00").slice(0, 5) });
+  }
+  return raekker.map((r) => ({
+    id: r.id,
+    hold: r.hold,
+    dato: r.dato,
+    kl: (r.kl ?? "00:00").slice(0, 5),
+    slut: r.kl_slut ? r.kl_slut.slice(0, 5) : null,
+    sted: r.sted,
+    modstander: r.modstander,
+    muligDublet: aaben(r.mulig_dublet) ? (dubletter.get(r.mulig_dublet!) ?? null) : null,
+  }));
 }
 
 export type HoldRaekke = { navn: string; visKampe: boolean };

@@ -2,7 +2,8 @@ import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
 import VeoSide from "@/components/veobooking/veo-side";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentIndstillinger, hentHold, hentUbookedeKampe, hentVeoBookinger } from "@/features/veobooking/data";
+import { hentIndstillinger, hentHold, hentKampe, hentManuelleKampe, hentVeoBookinger } from "@/features/veobooking/data";
+import ManuelleKampe from "./manuelle-kampe";
 import VeoFaner from "./faner";
 
 // Alle VEO-bookinger i Admin: samme kalender og formular som trænersiden, med
@@ -26,7 +27,7 @@ export default async function VeoBookingAdmin() {
     hentVeoBookinger(dageSiden(iDag, 365), true, true),
   ]);
 
-  const kampe = await hentUbookedeKampe(iDag, hold.visKampe);
+  const [kampe, manuelle] = await Promise.all([hentKampe(iDag, hold.visKampe), hentManuelleKampe(iDag)]);
 
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Kalender og bookinger" wide>
@@ -40,10 +41,18 @@ export default async function VeoBookingAdmin() {
           bookbare={hold.bookbare}
           fristDage={ind.fristDage}
           kameraTid={ind.kameraTid}
-          kampe={kampe}
+          kampe={kampe.vis}
+          dublettjek={kampe.alle}
           kunneIkkeLaese={!r.ok}
         />
       </div>
+      <ManuelleKampe
+        iDag={iDag}
+        hold={hold.alle}
+        manuelle={manuelle}
+        kampe={kampe.alle}
+        bookinger={(r.ok ? r.bookinger : []).filter((b) => b.dato >= iDag)}
+      />
     </AdminPageShell>
   );
 }

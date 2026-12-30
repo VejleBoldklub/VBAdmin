@@ -105,7 +105,37 @@ export type KalenderKamp = {
   // Sat, når en træner har valgt, at kampen ikke skal have VEO.
   fravalgt?: string | null;
   fravalgtAf?: string | null;
+  // Kampslut, når den er skrevet ind i Admin. Ellers regnes den ud fra holdet.
+  slut?: string | null;
+  // Oprettet i Admin, ikke hentet fra DBU. Vises altid i kalenderen.
+  manuel?: boolean;
+  // En DBU-kamp, Admin har valgt at vise, selv om holdets kampe ikke vises.
+  visAltid?: boolean;
 };
+
+// Kampens slut i minutter: den indtastede, ellers start plus holdets kamplængde.
+export function kampSlutMin(k: Pick<KalenderKamp, "kl" | "slut" | "hold">): number {
+  return Math.min(24 * 60, k.slut ? minutter(k.slut) : minutter(k.kl) + kampLaengde(k.hold));
+}
+
+// Er to modstandernavne den samme klub? DBU skriver fx "Hedensted IF (2)",
+// mens en træner skriver "Hedensted". Små ord og tegn tæller ikke.
+const FYLD = new Set(["if", "bk", "fc", "b", "boldklub", "boldklubben", "ik", "gf", "sk", "af", "og", "the", "kvinder", "piger", "drenge"]);
+function ord(navn: string): string[] {
+  return navn
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9æøå]+/g, " ")
+    .split(" ")
+    .filter((o) => o.length >= 3 && !FYLD.has(o) && !/^\d+$/.test(o));
+}
+export function sammeModstander(a: string, b: string): boolean {
+  const x = ord(a);
+  const y = new Set(ord(b));
+  if (!x.length || !y.size) return a.trim().toLowerCase() === b.trim().toLowerCase();
+  return x.some((o) => y.has(o) || [...y].some((p) => (o.length >= 4 && p.startsWith(o)) || (p.length >= 4 && o.startsWith(p))));
+}
 
 // Kampens længde, når den bookes fra DBU's kampprogram. Træneren kan rette den.
 export function kampLaengde(hold: string): number {
