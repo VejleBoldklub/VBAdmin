@@ -296,7 +296,8 @@ export async function gemVeoAnsvarlig(raa: unknown, id: unknown): Promise<GemSva
   const hold = Array.isArray(x.hold) ? x.hold.filter((h): h is string => typeof h === "string") : [];
   if (navn.length < 2 || navn.length > 60) return { ok: false, fejl: "Skriv et navn." };
   if (!email) return { ok: false, fejl: "Skriv en gyldig mail." };
-  if (mobil && mobil.replace(/\D/g, "").length < 8) return { ok: false, fejl: "Mobilnummeret skal have 8 cifre." };
+  // Navn, mail og mobil kræves: de bruges i bookingerne uden at skrives igen.
+  if (mobil.replace(/\D/g, "").length < 8) return { ok: false, fejl: "Skriv et mobilnummer med 8 cifre." };
   const { data: kendte } = await supabaseAdmin.from("veo_hold").select("navn");
   const gyldige = new Set(((kendte ?? []) as { navn: string }[]).map((h) => h.navn));
   const valgte = [...new Set(hold)].filter((h) => gyldige.has(h));

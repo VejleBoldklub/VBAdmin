@@ -41,10 +41,11 @@ export function AnsvarligeChips({
           type="button"
           disabled={disabled}
           onClick={() => vaelg(a)}
-          title={`${a.email}${a.mobil ? ` · ${a.mobil}` : ""}`}
-          className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs! font-semibold! text-slate-800 hover:bg-slate-200"
+          title={`${a.email}${a.mobil ? ` · ${a.mobil}` : " · mangler mobil"}`}
+          className={`rounded-full px-2.5 py-0.5 text-xs! font-semibold! ${a.mobil ? "bg-slate-100 text-slate-800 hover:bg-slate-200" : "bg-amber-50 text-amber-800 ring-1 ring-amber-300 hover:bg-amber-100"}`}
         >
           {a.navn}
+          {!a.mobil && " · mangler mobil"}
         </button>
       ))}
       <button
@@ -133,6 +134,7 @@ export function AnsvarligForm({
             className={`${FELT} mt-1`}
             value={f.mobil}
             onChange={(e) => setF({ ...f, mobil: e.target.value })}
+            required
           />
         </label>
       </div>

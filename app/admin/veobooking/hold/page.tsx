@@ -25,7 +25,7 @@ export default async function VeoHoldAdmin() {
         <Link href="/admin/veobooking/indstillinger" className="font-semibold text-red-700 underline underline-offset-2">
           Indstillinger
         </Link>
-        ). Kun holdets ansvarlige kan booke på trænersiden. De logger ind med deres mail og en kode. Tryk på et navn for at rette det. Sæt flueben ved &quot;Vis kampe i kalender&quot; for de hold, der bruger VEO meget:
+        ). Kun holdets ansvarlige kan booke på trænersiden. De logger ind med deres mail og en kode. Tryk på et navn for at rette det. Sæt flueben ved &quot;Hent kampe fra DBUs hjemmeside og Banebooking&quot; for de hold, der bruger VEO meget:
         så står deres kampe fra DBU i kalenderen og kan bookes med ét klik.
       </p>
       <div className="mt-6">
