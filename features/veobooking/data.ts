@@ -1,6 +1,12 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { STANDARD_FRIST_DAGE, STANDARD_HOLD, type KalenderKamp, type Sted, type VeoBooking } from "./koe";
+import {
+  STANDARD_FRIST_DAGE,
+  STANDARD_HOLD,
+  type KalenderKamp,
+  type Sted,
+  type VeoBooking,
+} from "./koe";
 
 // Læsning af VEO-bookinger til de to sider.
 //
@@ -13,7 +19,8 @@ import { STANDARD_FRIST_DAGE, STANDARD_HOLD, type KalenderKamp, type Sted, type 
 // (/veobooking/kalender), der deles på Facebook, får dem ikke: kolonnerne hentes
 // slet ikke fra databasen, så de kan heller ikke slippe ud i sidens data.
 
-const UDEN_KONTAKT = "id,hold,dato,sted,modstander,start_kl,slut_kl,kamp_start,kamp_slut,oprettet,kamp_id";
+const UDEN_KONTAKT =
+  "id,hold,dato,sted,modstander,start_kl,slut_kl,kamp_start,kamp_slut,oprettet,kamp_id";
 const MED_KONTAKT = `${UDEN_KONTAKT},navn,mobil`;
 // Mailen bruges kun af serveren og vises kun i Admin, aldrig på trænersiden.
 const MED_EMAIL = `${MED_KONTAKT},email`;
@@ -37,7 +44,11 @@ type Raekke = {
 
 const kort = (t: string | null) => (t ? t.slice(0, 5) : null);
 
-function tilBooking(r: Raekke, medKontakt: boolean, medEmail = false): VeoBooking {
+function tilBooking(
+  r: Raekke,
+  medKontakt: boolean,
+  medEmail = false,
+): VeoBooking {
   const b: VeoBooking = {
     id: r.id,
     hold: r.hold,
@@ -59,13 +70,14 @@ function tilBooking(r: Raekke, medKontakt: boolean, medEmail = false): VeoBookin
   return b;
 }
 
-export type HentResultat = { ok: true; bookinger: VeoBooking[] } | { ok: false };
+export type HentResultat =
+  { ok: true; bookinger: VeoBooking[] } | { ok: false };
 
 // Alle bookinger, der ikke er slettet, fra `fra` og frem.
 export async function hentVeoBookinger(
   fra: string,
   medKontakt: boolean,
-  medEmail = false
+  medEmail = false,
 ): Promise<HentResultat> {
   try {
     const { data, error } = await supabaseAdmin
@@ -83,10 +95,14 @@ export async function hentVeoBookinger(
     }
     return {
       ok: true,
-      bookinger: ((data ?? []) as unknown as Raekke[]).map((r) => tilBooking(r, medKontakt || medEmail, medEmail)),
+      bookinger: ((data ?? []) as unknown as Raekke[]).map((r) =>
+        tilBooking(r, medKontakt || medEmail, medEmail),
+      ),
     };
   } catch (e) {
-    console.error(`Kunne ikke hente VEO-bookinger: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `Kunne ikke hente VEO-bookinger: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return { ok: false };
   }
 }
@@ -98,7 +114,9 @@ export async function hentDag(dato: string): Promise<VeoBooking[] | null> {
 
 // Bookingerne på nogle datoer, med kontakt og mail, delt op pr. dato. Bruges
 // til at se, hvem en ændring rykker på eller af ventelisten.
-export async function hentDage(datoer: string[]): Promise<Map<string, VeoBooking[]> | null> {
+export async function hentDage(
+  datoer: string[],
+): Promise<Map<string, VeoBooking[]> | null> {
   const unikke = [...new Set(datoer)];
   const m = new Map<string, VeoBooking[]>(unikke.map((d) => [d, []]));
   if (!unikke.length) return m;
@@ -109,13 +127,18 @@ export async function hentDage(datoer: string[]): Promise<Map<string, VeoBooking
       .is("slettet", null)
       .in("dato", unikke);
     if (error) {
-      console.error(`Kunne ikke hente VEO-bookinger for ${unikke.join(", ")}: ${error.message}`);
+      console.error(
+        `Kunne ikke hente VEO-bookinger for ${unikke.join(", ")}: ${error.message}`,
+      );
       return null;
     }
-    for (const r of (data ?? []) as unknown as Raekke[]) m.get(r.dato)?.push(tilBooking(r, true, true));
+    for (const r of (data ?? []) as unknown as Raekke[])
+      m.get(r.dato)?.push(tilBooking(r, true, true));
     return m;
   } catch (e) {
-    console.error(`Kunne ikke hente VEO-bookinger: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `Kunne ikke hente VEO-bookinger: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return null;
   }
 }
@@ -156,14 +179,17 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
     } | null;
     if (!d) return standard;
     return {
-      fristDage: typeof d.frist_dage === "number" ? d.frist_dage : STANDARD_FRIST_DAGE,
+      fristDage:
+        typeof d.frist_dage === "number" ? d.frist_dage : STANDARD_FRIST_DAGE,
       svarTil: d.svar_til || null,
       kampeHentet: d.kampe_hentet,
       kampeStatus: d.kampe_status,
       kalenderLink: d.kalender_link || null,
     };
   } catch (e) {
-    console.error(`Kunne ikke hente VEO-indstillinger: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `Kunne ikke hente VEO-indstillinger: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return standard;
   }
 }
@@ -176,32 +202,55 @@ export async function hentFristDage(): Promise<number> {
 // Kampe fra DBU for de hold, der har "Vis kampe i kalender", som ikke er
 // booket endnu og har et klokkeslæt. Vises i kalenderen, så de kan bookes med
 // ét klik.
-export async function hentUbookedeKampe(fra: string, hold: readonly string[]): Promise<KalenderKamp[]> {
+export async function hentUbookedeKampe(
+  fra: string,
+  hold: readonly string[],
+): Promise<KalenderKamp[]> {
   if (!hold.length) return [];
   try {
-    const [{ data: kampe, error }, { data: bookede, error: fejl2 }] = await Promise.all([
-      supabaseAdmin
-        .from("veo_kampe")
-        .select("id,kampnr,hold,dato,kl,sted,modstander,spillested")
-        .is("forsvundet", null)
-        .not("kl", "is", null)
-        .gte("dato", fra)
-        .in("hold", [...hold])
-        .order("dato")
-        .order("kl")
-        .limit(500),
-      supabaseAdmin.from("veo_bookinger").select("kamp_id").is("slettet", null).not("kamp_id", "is", null).gte("dato", fra),
-    ]);
+    const [{ data: kampe, error }, { data: bookede, error: fejl2 }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("veo_kampe")
+          .select(
+            "id,kampnr,hold,dato,kl,sted,modstander,spillested,fravalgt,fravalgt_af",
+          )
+          .is("forsvundet", null)
+          .not("kl", "is", null)
+          .gte("dato", fra)
+          .in("hold", [...hold])
+          .order("dato")
+          .order("kl")
+          .limit(500),
+        supabaseAdmin
+          .from("veo_bookinger")
+          .select("kamp_id")
+          .is("slettet", null)
+          .not("kamp_id", "is", null)
+          .gte("dato", fra),
+      ]);
     if (error || fejl2) {
       console.error(`Kunne ikke hente VEO-kampe: ${(error ?? fejl2)?.message}`);
       return [];
     }
-    const taget = new Set(((bookede ?? []) as { kamp_id: string }[]).map((b) => b.kamp_id));
-    return ((kampe ?? []) as (Omit<KalenderKamp, "kl"> & { kl: string })[])
+    const taget = new Set(
+      ((bookede ?? []) as { kamp_id: string }[]).map((b) => b.kamp_id),
+    );
+    type Raekke = Omit<KalenderKamp, "kl" | "fravalgtAf"> & {
+      kl: string;
+      fravalgt_af: string | null;
+    };
+    return ((kampe ?? []) as Raekke[])
       .filter((k) => !taget.has(k.id))
-      .map((k) => ({ ...k, kl: k.kl.slice(0, 5) }));
+      .map(({ fravalgt_af, ...k }) => ({
+        ...k,
+        kl: k.kl.slice(0, 5),
+        fravalgtAf: fravalgt_af,
+      }));
   } catch (e) {
-    console.error(`Kunne ikke hente VEO-kampe: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `Kunne ikke hente VEO-kampe: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return [];
   }
 }
@@ -213,7 +262,8 @@ export type HoldRaekke = { navn: string; visKampe: boolean };
 // tabellen ikke læses, eller er den tom, bruges standardlisten, så
 // bookingsiden stadig virker.
 export async function hentHoldListe(): Promise<HoldRaekke[]> {
-  const standard = () => STANDARD_HOLD.map((navn) => ({ navn, visKampe: false }));
+  const standard = () =>
+    STANDARD_HOLD.map((navn) => ({ navn, visKampe: false }));
   try {
     const { data, error } = await supabaseAdmin
       .from("veo_hold")
@@ -223,19 +273,27 @@ export async function hentHoldListe(): Promise<HoldRaekke[]> {
       console.error(`Kunne ikke hente VEO-hold: ${error.message}`);
       return standard();
     }
-    const l = ((data ?? []) as { navn: string; vis_kampe: boolean | null }[]).map((r) => ({
+    const l = (
+      (data ?? []) as { navn: string; vis_kampe: boolean | null }[]
+    ).map((r) => ({
       navn: r.navn,
       visKampe: r.vis_kampe === true,
     }));
     return l.length ? l : standard();
   } catch (e) {
-    console.error(`Kunne ikke hente VEO-hold: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `Kunne ikke hente VEO-hold: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return standard();
   }
 }
 
 // Alle hold i fortrinsrækkefølge, og dem, hvis kampe vises i kalenderen.
-export async function hentHold(): Promise<{ alle: string[]; bookbare: string[]; visKampe: string[] }> {
+export async function hentHold(): Promise<{
+  alle: string[];
+  bookbare: string[];
+  visKampe: string[];
+}> {
   const l = await hentHoldListe();
   return {
     alle: l.map((h) => h.navn),

@@ -7,7 +7,13 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { supabasePublic } from "@/lib/supabase-public";
 import { ipHash } from "@/features/lokalebooking/ip";
 import { danskTid } from "@/features/lokalebooking/regler";
-import { hentDag, hentDage, hentFristDage, hentHold, hentIndstillinger } from "./data";
+import {
+  hentDag,
+  hentDage,
+  hentFristDage,
+  hentHold,
+  hentIndstillinger,
+} from "./data";
 import { mailOmAendringer } from "./mail";
 import { maaSeTraenerside } from "./kun-traenerlogin";
 import {
@@ -96,7 +102,11 @@ type Raekke = {
 
 // Kontrollerer en indtastning og laver den om til en databaserække, eller
 // returnerer en fejl, brugeren kan forstå.
-function kontroller(raa: unknown, nyBooking: boolean, bookbare: readonly string[]): Raekke | string {
+function kontroller(
+  raa: unknown,
+  nyBooking: boolean,
+  bookbare: readonly string[],
+): Raekke | string {
   const i = (raa ?? {}) as Record<string, unknown>;
   const hold = tekst(i.hold, 40);
   const dato = tekst(i.dato, 10);
@@ -111,27 +121,37 @@ function kontroller(raa: unknown, nyBooking: boolean, bookbare: readonly string[
   const emailRaa = tekst(i.email, 120);
   const email = normalEmail(emailRaa);
   const kampId = tekst(i.kampId, 40);
-  if (kampId && !/^\d+_\d+$/.test(kampId)) return "Kampen kunne ikke findes. Genindlæs siden.";
+  if (kampId && !/^\d+_\d+$/.test(kampId))
+    return "Kampen kunne ikke findes. Genindlæs siden.";
 
   if (!erHold(hold, bookbare)) return "Vælg et hold.";
-  if (!/^\d{4}-\d\d-\d\d$/.test(dato) || Number.isNaN(Date.parse(`${dato}T00:00:00Z`)))
+  if (
+    !/^\d{4}-\d\d-\d\d$/.test(dato) ||
+    Number.isNaN(Date.parse(`${dato}T00:00:00Z`))
+  )
     return "Vælg en dato.";
   const iDag = danskTid(new Date()).dato;
-  if (nyBooking && dato < iDag) return "Datoen er passeret. Vælg en kommende dato.";
+  if (nyBooking && dato < iDag)
+    return "Datoen er passeret. Vælg en kommende dato.";
   if (dato > plusDage(iDag, 400)) return "Der kan højst bookes et år frem.";
   if (sted !== "hjemme" && sted !== "ude") return "Vælg hjemme eller ude.";
   if (!modstander) return "Skriv modstanderen.";
   if (!gyldigKl(start) || !gyldigKl(slut)) return "Vælg start og slut.";
-  if (start >= slut) return "Sluttidspunktet skal ligge efter starttidspunktet.";
+  if (start >= slut)
+    return "Sluttidspunktet skal ligge efter starttidspunktet.";
   if (sted === "ude") {
     if (!gyldigKl(kampStart) || !gyldigKl(kampSlut) || kampStart >= kampSlut)
       return "Vælg kampstart og kampslut.";
-    if (start > kampStart) return "Kameraet skal være reserveret fra senest kampstart.";
-    if (slut < kampSlut) return "Kameraet skal være reserveret til mindst kampslut.";
+    if (start > kampStart)
+      return "Kameraet skal være reserveret fra senest kampstart.";
+    if (slut < kampSlut)
+      return "Kameraet skal være reserveret til mindst kampslut.";
   }
-  if (navn.length < 2) return "Skriv dit navn, så de andre hold kan kontakte dig.";
+  if (navn.length < 2)
+    return "Skriv dit navn, så de andre hold kan kontakte dig.";
   if (!mobil) return "Skriv et mobilnummer med 8 cifre.";
-  if (nyBooking && !email) return "Skriv din mail, så du får besked, hvis I rykkes på venteliste.";
+  if (nyBooking && !email)
+    return "Skriv din mail, så du får besked, hvis I rykkes på venteliste.";
   if (emailRaa && !email) return "Mailadressen ser ikke rigtig ud.";
 
   return {
@@ -171,28 +191,39 @@ const ALLEREDE = "Kampen er allerede booket. Genindlæs siden.";
 // booker mange kampe, ikke spærrer for lokalebooking fra samme net.
 async function maaFortsaette(): Promise<boolean | null> {
   try {
-    const hash = createHash("sha256").update(`veo:${await ipHash()}`).digest("hex");
-    const { data, error } = await supabasePublic().rpc("registrer_bookingforsoeg", {
-      p_ip_hash: hash,
-      p_maks: MAKS_PR_TIME,
-    });
+    const hash = createHash("sha256")
+      .update(`veo:${await ipHash()}`)
+      .digest("hex");
+    const { data, error } = await supabasePublic().rpc(
+      "registrer_bookingforsoeg",
+      {
+        p_ip_hash: hash,
+        p_maks: MAKS_PR_TIME,
+      },
+    );
     if (error) {
       console.error(`Kunne ikke registrere VEO-forsøg: ${error.message}`);
       return null;
     }
     return data !== false;
   } catch (e) {
-    console.error(`Kunne ikke registrere VEO-forsøg: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(
+      `Kunne ikke registrere VEO-forsøg: ${e instanceof Error ? e.message : String(e)}`,
+    );
     return null;
   }
 }
 
-const FOR_MANGE = "Der er gemt mange bookinger fra dette netværk den seneste time. Prøv igen senere.";
+const FOR_MANGE =
+  "Der er gemt mange bookinger fra dette netværk den seneste time. Prøv igen senere.";
 
 async function spaerret(): Promise<Svar | null> {
   // Samme spærre som siderne: kaldet skal komme fra VEO-siden bag Trænerlogin.
   if (!(await maaSeTraenerside()))
-    return { ok: false, fejl: "VEO-booking kan kun bruges via Trænerlogin på vejleboldklub.dk." };
+    return {
+      ok: false,
+      fejl: "VEO-booking kan kun bruges via Trænerlogin på vejleboldklub.dk.",
+    };
   const ok = await maaFortsaette();
   if (ok === null) return { ok: false, fejl: GENERISK };
   if (!ok) return { ok: false, fejl: FOR_MANGE };
@@ -200,9 +231,11 @@ async function spaerret(): Promise<Svar | null> {
 }
 
 function kortDato(dato: string): string {
-  return new Intl.DateTimeFormat("da-DK", { day: "numeric", month: "long", timeZone: "UTC" }).format(
-    new Date(`${dato}T00:00:00Z`)
-  );
+  return new Intl.DateTimeFormat("da-DK", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${dato}T00:00:00Z`));
 }
 
 // Fortæller, hvad bookingen fik, set fra databasen efter at den er gemt.
@@ -211,7 +244,7 @@ async function resultatTekst(
   r: Raekke,
   rettet: boolean,
   alleHold: readonly string[],
-  fristDage: number
+  fristDage: number,
 ): Promise<string> {
   const hvad = `${r.hold} mod ${r.modstander}, ${kortDato(r.dato)} kl. ${visKl(r.start_kl)}–${visKl(r.slut_kl)}`;
   const dag = await hentDag(r.dato);
@@ -222,7 +255,9 @@ async function resultatTekst(
   const udenMail = mister.filter((x) => !x.email);
   const ramt = mister.length
     ? ` ${mister.map((x) => `${x.hold} (${x.navn}, ${x.mobil})`).join(" og ")} er rykket på venteliste${
-        udenMail.length ? ". Giv dem besked, de har ikke skrevet en mail." : " og har fået en mail."
+        udenMail.length
+          ? ". Giv dem besked, de har ikke skrevet en mail."
+          : " og har fået en mail."
       }`
     : "";
   return `${rettet ? "Ændret" : "Booket"}: ${hvad}.${ramt}`;
@@ -235,7 +270,9 @@ function opdaterSider() {
 
 // Køen på datoerne, før en ændring. Bruges bagefter til at se, hvem ændringen
 // rykkede på eller af ventelisten. Passerede datoer er uden interesse.
-async function foerAendring(datoer: string[]): Promise<Map<string, VeoBooking[]> | null> {
+async function foerAendring(
+  datoer: string[],
+): Promise<Map<string, VeoBooking[]> | null> {
   const iDag = danskTid(new Date()).dato;
   return hentDage(datoer.filter((d) => d >= iDag));
 }
@@ -245,16 +282,19 @@ function mailBagefter(
   foer: Map<string, VeoBooking[]> | null,
   egne: Set<string>,
   alleHold: readonly string[],
-  fristDage: number
+  fristDage: number,
 ) {
   if (!foer || !foer.size) return;
   after(async () => {
     try {
       const efter = await hentDage([...foer.keys()]);
       const { svarTil } = await hentIndstillinger();
-      if (efter) await mailOmAendringer(foer, efter, egne, alleHold, fristDage, svarTil);
+      if (efter)
+        await mailOmAendringer(foer, efter, egne, alleHold, fristDage, svarTil);
     } catch (e) {
-      console.error(`VEO-mails kunne ikke sendes: ${e instanceof Error ? e.message : String(e)}`);
+      console.error(
+        `VEO-mails kunne ikke sendes: ${e instanceof Error ? e.message : String(e)}`,
+      );
     }
   });
 }
@@ -262,15 +302,26 @@ function mailBagefter(
 type Gammel = { dato: string };
 
 async function hentGammel(id: string): Promise<Gammel | null> {
-  const { data } = await supabaseAdmin.from("veo_bookinger").select("dato").eq("id", id).maybeSingle();
+  const { data } = await supabaseAdmin
+    .from("veo_bookinger")
+    .select("dato")
+    .eq("id", id)
+    .maybeSingle();
   return (data as Gammel | null) ?? null;
 }
 
-export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<Svar> {
+export async function gemVeoBooking(
+  indtastning: unknown,
+  id: unknown,
+): Promise<Svar> {
   const rettelse = typeof id === "string" && id !== "";
-  if (rettelse && !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, fejl: GENERISK };
+  if (rettelse && !/^[0-9a-f-]{36}$/i.test(id))
+    return { ok: false, fejl: GENERISK };
 
-  const [{ alle: alleHold, bookbare }, fristDage] = await Promise.all([hentHold(), hentFristDage()]);
+  const [{ alle: alleHold, bookbare }, fristDage] = await Promise.all([
+    hentHold(),
+    hentFristDage(),
+  ]);
   // En rettelse må beholde et hold, som ikke længere kan booke.
   const r = kontroller(indtastning, !rettelse, rettelse ? alleHold : bookbare);
   if (typeof r === "string") return { ok: false, fejl: r };
@@ -286,7 +337,10 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
     const foer = await foerAendring(gammel ? [gammel.dato, r.dato] : [r.dato]);
     // Flyttes en booking til en anden dag, tæller den som ny. Ellers kunne en
     // gammel booking flyttes til i morgen og tage fortrinsretten med sig.
-    const flyttet = gammel && gammel.dato !== r.dato ? { oprettet: new Date().toISOString() } : {};
+    const flyttet =
+      gammel && gammel.dato !== r.dato
+        ? { oprettet: new Date().toISOString() }
+        : {};
     const { data, error } = await supabaseAdmin
       .from("veo_bookinger")
       .update({ ...r, ...flyttet, aendret: new Date().toISOString() })
@@ -299,14 +353,24 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
       return { ok: false, fejl: GENERISK };
     }
     if (!data?.length)
-      return { ok: false, fejl: "Bookingen er blevet slettet af en anden. Tryk Annullér, og book igen." };
+      return {
+        ok: false,
+        fejl: "Bookingen er blevet slettet af en anden. Tryk Annullér, og book igen.",
+      };
     opdaterSider();
     mailBagefter(foer, new Set([id]), alleHold, fristDage);
-    return { ok: true, besked: await resultatTekst(id, r, true, alleHold, fristDage) };
+    return {
+      ok: true,
+      besked: await resultatTekst(id, r, true, alleHold, fristDage),
+    };
   }
 
   const foer = await foerAendring([r.dato]);
-  const { data, error } = await supabaseAdmin.from("veo_bookinger").insert(r).select("id").single();
+  const { data, error } = await supabaseAdmin
+    .from("veo_bookinger")
+    .insert(r)
+    .select("id")
+    .single();
   if (error?.code === "23505") return { ok: false, fejl: ALLEREDE };
   if (error || !data) {
     console.error(`Kunne ikke oprette VEO-booking: ${error?.message}`);
@@ -314,15 +378,29 @@ export async function gemVeoBooking(indtastning: unknown, id: unknown): Promise<
   }
   opdaterSider();
   mailBagefter(foer, new Set([data.id as string]), alleHold, fristDage);
-  return { ok: true, besked: await resultatTekst(data.id as string, r, false, alleHold, fristDage) };
+  return {
+    ok: true,
+    besked: await resultatTekst(
+      data.id as string,
+      r,
+      false,
+      alleHold,
+      fristDage,
+    ),
+  };
 }
 
 export async function sletVeoBooking(id: unknown): Promise<Svar> {
-  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, fejl: GENERISK };
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id))
+    return { ok: false, fejl: GENERISK };
   const stop = await spaerret();
   if (stop) return stop;
 
-  const [{ alle: alleHold }, fristDage, gammel] = await Promise.all([hentHold(), hentFristDage(), hentGammel(id)]);
+  const [{ alle: alleHold }, fristDage, gammel] = await Promise.all([
+    hentHold(),
+    hentFristDage(),
+    hentGammel(id),
+  ]);
   const foer = gammel ? await foerAendring([gammel.dato]) : null;
   const { data, error } = await supabaseAdmin
     .from("veo_bookinger")
@@ -337,15 +415,25 @@ export async function sletVeoBooking(id: unknown): Promise<Svar> {
   opdaterSider();
   mailBagefter(foer, new Set([id]), alleHold, fristDage);
   const b = data?.[0] as Pick<VeoBooking, "hold" | "modstander"> | undefined;
-  return { ok: true, besked: b ? `Slettet: ${b.hold} mod ${b.modstander}` : "Bookingen er slettet." };
+  return {
+    ok: true,
+    besked: b
+      ? `Slettet: ${b.hold} mod ${b.modstander}`
+      : "Bookingen er slettet.",
+  };
 }
 
 export async function fortrydVeoSletning(id: unknown): Promise<Svar> {
-  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, fejl: GENERISK };
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id))
+    return { ok: false, fejl: GENERISK };
   const stop = await spaerret();
   if (stop) return stop;
 
-  const [{ alle: alleHold }, fristDage, gammel] = await Promise.all([hentHold(), hentFristDage(), hentGammel(id)]);
+  const [{ alle: alleHold }, fristDage, gammel] = await Promise.all([
+    hentHold(),
+    hentFristDage(),
+    hentGammel(id),
+  ]);
   const foer = gammel ? await foerAendring([gammel.dato]) : null;
   const graense = new Date(Date.now() - 15 * 60_000).toISOString();
   const { data, error } = await supabaseAdmin
@@ -354,8 +442,49 @@ export async function fortrydVeoSletning(id: unknown): Promise<Svar> {
     .eq("id", id)
     .gte("slettet", graense)
     .select("id");
-  if (error || !data?.length) return { ok: false, fejl: "Bookingen kunne ikke hentes tilbage." };
+  if (error || !data?.length)
+    return { ok: false, fejl: "Bookingen kunne ikke hentes tilbage." };
   opdaterSider();
   mailBagefter(foer, new Set([id]), alleHold, fristDage);
   return { ok: true, besked: "Bookingen er tilbage." };
+}
+
+// En træner kan markere en DBU-kamp som "Skal ikke bruge VEO", så alle kan se,
+// at der er taget stilling. Valget kan fortrydes, og kampen kan altid bookes.
+export async function fravaelgVeoKamp(
+  id: unknown,
+  navn: unknown,
+): Promise<Svar> {
+  if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id))
+    return { ok: false, fejl: GENERISK };
+  const stop = await spaerret();
+  if (stop) return stop;
+  const af = typeof navn === "string" ? navn.trim().slice(0, 80) : "";
+  const { data, error } = await supabaseAdmin
+    .from("veo_kampe")
+    .update({ fravalgt: new Date().toISOString(), fravalgt_af: af || null })
+    .eq("id", id)
+    .select("hold,modstander");
+  if (error || !data?.length) return { ok: false, fejl: GENERISK };
+  opdaterSider();
+  const k = data[0] as { hold: string; modstander: string };
+  return {
+    ok: true,
+    besked: `${k.hold} mod ${k.modstander}: bruger ikke VEO.`,
+  };
+}
+
+export async function fortrydVeoFravalg(id: unknown): Promise<Svar> {
+  if (typeof id !== "string" || !/^[\w-]{1,40}$/.test(id))
+    return { ok: false, fejl: GENERISK };
+  const stop = await spaerret();
+  if (stop) return stop;
+  const { data, error } = await supabaseAdmin
+    .from("veo_kampe")
+    .update({ fravalgt: null, fravalgt_af: null })
+    .eq("id", id)
+    .select("id");
+  if (error || !data?.length) return { ok: false, fejl: GENERISK };
+  opdaterSider();
+  return { ok: true, besked: "Kampen kan bookes igen." };
 }
