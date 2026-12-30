@@ -60,6 +60,17 @@ function beskrivelse(b: VeoBooking, venteliste: number | null): string {
 
 const overlap = (a: Punkt, b: Punkt) => a.fra < b.til && b.fra < a.til;
 
+// Kameraerne hedder VEO 1 og VEO 2 (Kim, 30.12.2026), vist med VEO-logoet.
+function VeoNr({ nr }: { nr: number }) {
+  return (
+    <span className="inline-flex items-center justify-center gap-0.5 whitespace-nowrap">
+      {/* eslint-disable-next-line @next/next/no-img-element -- lille logo i kolonnehovedet */}
+      <img src="/veo-logo.png" alt="VEO" width={800} height={260} className="h-2.5 w-auto" />
+      <span className="text-[11px] font-bold text-slate-700">{nr}</span>
+    </span>
+  );
+}
+
 // Bookinger med kamera står i kamera 1 eller 2. En kamp uden svar eller uden
 // VEO står i det første kamera, der er ledigt på tidspunktet, dvs. hvor den
 // ville lande, hvis den blev booket. Venteliste
@@ -351,13 +362,13 @@ export default function UgePlan({
                 {dagHoved(dato, "w-full px-1 pt-2 pb-1 text-center")}
                 <div className="flex text-center text-[10px] font-semibold text-slate-500">
                   <span className="py-0.5" style={{ width: `${pl.kam / 2}%` }}>
-                    Kamera 1
+                    <VeoNr nr={1} />
                   </span>
                   <span
                     className="border-l border-dashed border-slate-300 py-0.5"
                     style={{ width: `${pl.kam / 2}%` }}
                   >
-                    Kamera 2
+                    <VeoNr nr={2} />
                   </span>
                   {pl.ekstra && (
                     <span className="flex-1 border-l border-dashed border-slate-300 py-0.5 text-red-700">
