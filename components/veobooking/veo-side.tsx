@@ -53,7 +53,7 @@ type Props = {
 };
 
 const NAV =
-  "rounded-lg border border-slate-300 px-3 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700";
+  "whitespace-nowrap rounded-lg border border-slate-300 px-3 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700";
 
 const TOM: Indtastning = {
   hold: "",
@@ -98,7 +98,22 @@ export default function VeoSide({
   const fravalgte = alleKampe.filter((k) => k.fravalgt);
   const router = useRouter();
   const bookbare = bookbareProp ?? alleHold;
-  const [uge, setUge] = useState(() => ugeNoegleForDato(iDag));
+  // Datoer med en booking eller en ubooket kamp, fra i dag og frem.
+  const kommende = useMemo(
+    () =>
+      [...new Set([...bookinger.map((b) => b.dato), ...(kunLaes ? [] : kampe.map((k) => k.dato))])]
+        .filter((d) => d >= iDag)
+        .sort(),
+    [bookinger, kampe, kunLaes, iDag],
+  );
+  // Er der intet i denne uge, åbner kalenderen på ugen med det næste.
+  const [uge, setUge] = useState(() => {
+    const denne = ugeNoegleForDato(iDag);
+    const foerste = kommende[0];
+    return foerste && ugeNoegleForDato(foerste) !== denne && !kommende.some((d) => ugeNoegleForDato(d) === denne)
+      ? ugeNoegleForDato(foerste)
+      : denne;
+  });
   const [v, setV] = useState<Indtastning>(TOM);
   const [retId, setRetId] = useState<string | null>(null);
   // Formularen vises først, når man trykker "Ny booking", en booking eller en kamp.
@@ -133,6 +148,7 @@ export default function VeoSide({
   }, [toast]);
 
   const datoer = ugensDatoer(mandagForUge(uge)!);
+  const naesteEfterUgen = kommende.find((d) => d > datoer[6]);
   const ude = v.sted === "ude";
 
   const saet = (felt: keyof Indtastning, vaerdi: string) => {
@@ -645,7 +661,7 @@ export default function VeoSide({
                 · {ugeTitel(uge)}
               </span>
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 className={NAV}
@@ -667,6 +683,15 @@ export default function VeoSide({
               >
                 Næste →
               </button>
+              {naesteEfterUgen && (
+                <button
+                  type="button"
+                  className={NAV}
+                  onClick={() => setUge(ugeNoegleForDato(naesteEfterUgen))}
+                >
+                  Næste kamp
+                </button>
+              )}
             </div>
           </div>
           <div className="mt-3">
@@ -704,10 +729,10 @@ export default function VeoSide({
                 key={k.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
               >
-                <span className="w-40 shrink-0 text-slate-600">
+                <span className="w-full shrink-0 text-slate-600 sm:w-40">
                   {kortDag(k.dato)} kl. {visKl(k.kl)}
                 </span>
-                <span className="min-w-0 flex-1 text-slate-950">
+                <span className="w-full min-w-0 text-slate-950 sm:w-auto sm:flex-1">
                   <span className="font-semibold">{k.hold}</span> mod{" "}
                   {k.modstander} ({k.sted})
                 </span>
@@ -747,10 +772,10 @@ export default function VeoSide({
                 key={k.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
               >
-                <span className="w-40 shrink-0 text-slate-600">
+                <span className="w-full shrink-0 text-slate-600 sm:w-40">
                   {kortDag(k.dato)} kl. {visKl(k.kl)}
                 </span>
-                <span className="min-w-0 flex-1 text-slate-950">
+                <span className="w-full min-w-0 text-slate-950 sm:w-auto sm:flex-1">
                   <span className="font-semibold">{k.hold}</span> mod{" "}
                   {k.modstander} ({k.sted})
                 </span>
