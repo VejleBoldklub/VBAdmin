@@ -15,10 +15,12 @@ export default async function VeoIndstillingerAdmin() {
   const [ind, overblik] = await Promise.all([hentIndstillinger(), hentKampOverblik(danskTid(new Date()).dato)]);
 
   return (
-    <AdminPageShell eyebrow="VEO-booking" title="Indstillinger">
+    <AdminPageShell eyebrow="VEO-booking" title="Indstillinger" wide>
       <Image src="/veo-logo.png" alt="VEO" width={800} height={260} className="mt-4 h-8 w-auto" />
       <VeoFaner aktiv="indstillinger" />
-      <div className="mt-6">
+      {/* Samme venstre kant som de andre VEO-faner; selve felterne beholder
+          deres bredde (Kim 31.12.2026). */}
+      <div className="mt-6 max-w-4xl">
         <IndstillingerForm start={ind} overblik={overblik} />
       </div>
     </AdminPageShell>
