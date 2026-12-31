@@ -129,7 +129,7 @@ function placer(punkter: Punkt[]) {
 const FARVE: Record<Punkt["status"], string> = {
   // Kim 31.12.2026: en farve pr. status. Grøn = booket, gul = mangler svar,
   // grå = bruger ikke VEO. Venteliste (booket, men intet kamera) er blå
-  // rød stiplet. Status står altid også med ord.
+  // stiplet. Status står altid også med ord.
   kamera: "border border-green-600 border-l-4 bg-green-100 text-green-950",
   venteliste: "border-2 border-dashed border-blue-500 bg-blue-50 text-blue-950",
   ubooket: "border border-amber-400 border-l-4 bg-amber-50 text-amber-950",
@@ -339,6 +339,25 @@ export default function UgePlan({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white">
+      {/* Forklaring af farverne øverst, for alle (Kim 31.12.2026). */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-200 px-3 py-2.5 text-[11px] text-slate-600">
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm border border-l-4 border-green-600 bg-green-100" />
+          Grøn: VEO booket
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-blue-500 bg-blue-50" />
+          Blå stiplet: venteliste, intet kamera endnu
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-amber-50" />
+          Gul: mangler svar
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm border border-l-4 border-slate-300 bg-slate-100" />
+          Grå: bruger ikke VEO
+        </span>
+      </div>
       {/* Telefon: dag for dag. Dage uden noget samles i én smal linje, og
           hver booking viser, om den har VEO 1 eller VEO 2. */}
       <ul className="divide-y divide-slate-100 md:hidden">
@@ -485,29 +504,6 @@ export default function UgePlan({
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200 px-3 py-2.5 text-[11px] text-slate-600">
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border border-l-4 border-green-600 bg-green-100" />
-          Grøn: VEO booket
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-blue-500 bg-blue-50" />
-          Blå stiplet: venteliste, intet kamera endnu
-        </span>
-        {vaelgKamp && (
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-amber-50" />
-            Gul: mangler svar
-          </span>
-        )}
-        {vaelgKamp && (
-          <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm border border-l-4 border-slate-300 bg-slate-100" />
-            Grå: bruger ikke VEO
-          </span>
-        )}
       </div>
     </div>
   );

@@ -260,7 +260,7 @@ async function meldForsvundne(vaek: Gemt[], svarTil: string | null, kilde: Kilde
       ],
     };
     await sendVeoMail(b, i, svarTil);
-    await mailVeoAnsvarlige(b.hold, i, svarTil);
+    await mailVeoAnsvarlige(b.hold, i, svarTil, !!b.email);
   }
   return bookinger.length;
 }
