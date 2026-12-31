@@ -38,6 +38,7 @@ export default async function VeoBookingAdmin() {
           bookinger={r.ok ? r.bookinger : []}
           iDag={iDag}
           hold={hold.alle}
+          rang={hold.rang}
           bookbare={hold.bookbare}
           fristDage={ind.fristDage}
           kameraTid={ind.kameraTid}

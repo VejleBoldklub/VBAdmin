@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  holdRang,
   kameraTid as beregnKameraTid,
   kampSlutMin,
   klampet,
@@ -88,6 +89,35 @@ function VeoNr({ nr }: { nr: number }) {
 // under VEO 1 og 2 (Kim 31.12.2026). Venteliste og kampe uden plads står ikke i
 // en kolonne, men samles i feltet "+N uden kamera" øverst på dagen (Kim
 // 31.12.2026: må ikke fylde, når der er mange).
+function bedsteFordeling(l: Punkt[]): number[] | null {
+  if (l.length === 0 || l.length > 12) return null;
+  let bedst: number[] | null = null;
+  let score: [number, number] = [Infinity, -Infinity];
+  // Kun fordelinger med dagens første booking på VEO 1: resten er spejlbilleder.
+  for (let m = 0; m < 1 << l.length; m += 2) {
+    const f = l.map((_, i) => (m >> i) & 1);
+    let ok = true;
+    let pause = Infinity;
+    for (let i = 0; i < l.length && ok; i++)
+      for (let j = i + 1; j < l.length; j++) {
+        if (f[i] !== f[j]) continue;
+        if (overlap(l[i], l[j])) {
+          ok = false;
+          break;
+        }
+        pause = Math.min(pause, Math.max(l[j].fra - l[i].til, l[i].fra - l[j].til));
+      }
+    if (!ok) continue;
+    const en = f.reduce((s, x) => s + x, 0);
+    const skaev = Math.abs(l.length - 2 * en);
+    if (skaev < score[0] || (skaev === score[0] && pause > score[1])) {
+      bedst = f;
+      score = [skaev, pause];
+    }
+  }
+  return bedst;
+}
+
 function placer(punkter: Punkt[], hold: readonly string[] = []) {
   const spor: Punkt[][] = [[], []];
   const ekstra: Punkt[] = [];
@@ -98,23 +128,41 @@ function placer(punkter: Punkt[], hold: readonly string[] = []) {
     s: number | "hel" | "x";
   }[] = [];
   const efterTid = [...punkter].sort((a, b) => a.fra - b.fra);
-  for (const p of efterTid.filter((p) => p.status === "kamera")) {
-    const i = spor.findIndex((l) => !l.some((x) => overlap(x, p)));
+  // Hvilket kamera: et ledigt, helst det med færrest kampe den dag, så to kampe
+  // samme dag får hver sit kamera og ingen skal aflevere til hinanden. Står
+  // der allerede lige mange på begge, det med længst pause til de andre.
+  const vaelg = (p: Punkt) => {
+    let bedst = -1;
+    let bedstPause = -1;
+    for (let i = 0; i < spor.length; i++) {
+      if (spor[i].some((x) => overlap(x, p))) continue;
+      const pause = Math.min(Infinity, ...spor[i].map((x) => Math.max(x.fra - p.til, p.fra - x.til)));
+      if (bedst === -1 || spor[i].length < spor[bedst].length || (spor[i].length === spor[bedst].length && pause > bedstPause)) {
+        bedst = i;
+        bedstPause = pause;
+      }
+    }
+    return bedst;
+  };
+  // Bookinger med kamera: den fordeling, hvor alle får et kamera, kampene er
+  // spredt mest muligt på de to, og pauserne mellem dem er længst. Dagen har
+  // sjældent mere end en håndfuld, så alle muligheder prøves.
+  const medKamera = efterTid.filter((p) => p.status === "kamera");
+  const fordeling = bedsteFordeling(medKamera);
+  for (const [n, p] of medKamera.entries()) {
+    const i = fordeling ? fordeling[n] : vaelg(p);
     if (i >= 0) {
       spor[i].push(p);
       ud.push({ p, venstre: 0, bredde: 0, s: i });
     } else ekstra.push(p);
   }
-  const rang = (h: string) => {
-    const i = hold.indexOf(h);
-    return i === -1 ? hold.length : i;
-  };
+  const rang = (p: Punkt) => holdRang(p.hold, hold, p.ude);
   const ikkeBooket = efterTid
     .filter((p) => p.status === "ubooket" || p.status === "fravalgt")
     // "Bruger ikke VEO" bagest: den skal ikke tage et kamera fra en kamp uden svar.
-    .sort((a, b) => Number(a.status === "fravalgt") - Number(b.status === "fravalgt") || rang(a.hold) - rang(b.hold) || a.fra - b.fra);
+    .sort((a, b) => Number(a.status === "fravalgt") - Number(b.status === "fravalgt") || rang(a) - rang(b) || a.fra - b.fra);
   for (const p of ikkeBooket) {
-    const i = spor.findIndex((l) => !l.some((x) => overlap(x, p)));
+    const i = vaelg(p);
     if (i >= 0) {
       spor[i].push(p);
       ud.push({ p, venstre: 0, bredde: 0, s: i });
@@ -170,13 +218,27 @@ function Maerke({ p }: { p: Punkt }) {
   return <MaglerSvar />;
 }
 
+// H for hjemme, U for ude (Kim 31.12.2026).
+function HU({ ude }: { ude: boolean }) {
+  return (
+    <span
+      title={ude ? "Udekamp" : "Hjemmekamp"}
+      className={`ml-0.5 inline-block rounded px-1 text-[10px] font-bold leading-[14px] ${ude ? "bg-slate-700 text-white" : "bg-white text-slate-800 ring-1 ring-slate-400"}`}
+    >
+      {ude ? "U" : "H"}
+    </span>
+  );
+}
+
 function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
   // Lille: kalenderens blokke. Hold og tid på én linje hver, modstander og status
   // brydes over flere linjer, så de kan læses. Resten står i blokkens titel.
   if (lille)
     return (
       <>
-        <span className="block font-bold leading-tight">{p.hold}</span>
+        <span className="block font-bold leading-tight">
+          {p.hold} <HU ude={p.ude} />
+        </span>
         <span className="block break-words leading-tight">{p.modstander}</span>
         <span className="block whitespace-nowrap tabular-nums opacity-80">{p.kampKl}</span>
         <span
@@ -197,7 +259,7 @@ function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
   return (
     <>
       <span className="block font-bold">
-        Kl. {p.kampKl} · {p.hold}
+        Kl. {p.kampKl} · {p.hold} <HU ude={p.ude} />
       </span>
       <span className="block">
         mod {p.modstander} · {p.ude ? "ude" : "hjemme"}
@@ -368,6 +430,10 @@ export default function UgePlan({
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm border border-l-4 border-slate-300 bg-slate-100" />
           Grå: bruger ikke VEO
+        </span>
+        <span className="flex items-center gap-1.5">
+          <HU ude={false} /> hjemme
+          <HU ude /> ude
         </span>
       </div>
       {/* Telefon: dag for dag. Dage uden noget samles i én smal linje, og

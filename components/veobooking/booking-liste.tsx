@@ -7,6 +7,8 @@ type Props = {
   bookinger: VeoBooking[];
   iDag: string;
   hold: readonly string[];
+  // Fortrinslisten til køen (holdRang i koe.ts). Udeladt: holdene.
+  rang?: readonly string[];
   fristDage: number;
   ret?: (b: VeoBooking) => void;
   slet?: (b: VeoBooking) => void;
@@ -34,7 +36,7 @@ function kontakter(l: VeoBooking[], medKontakt: boolean): string {
 const KNAP =
   "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm! font-semibold! text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 disabled:opacity-50";
 
-export default function BookingListe({ bookinger, iDag, hold: alleHold, fristDage, ret, slet, optaget }: Props) {
+export default function BookingListe({ bookinger, iDag, hold: alleHold, rang, fristDage, ret, slet, optaget }: Props) {
   const [hold, setHold] = useState("");
   const [tidligere, setTidligere] = useState(false);
 
@@ -82,7 +84,7 @@ export default function BookingListe({ bookinger, iDag, hold: alleHold, fristDag
       ) : (
         datoer.map((dato) => {
           const dag = bookinger.filter((b) => b.dato === dato);
-          const st = pladser(dag, alleHold, fristDage);
+          const st = pladser(dag, rang ?? alleHold, fristDage);
           return (
             <div key={dato} className="mt-5">
               <h3 className="text-sm font-bold text-slate-950">{langDato(dato)}</h3>

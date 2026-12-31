@@ -45,6 +45,8 @@ type Props = {
   iDag: string;
   // Holdene i fortrinsrækkefølge, fra Admin.
   hold: readonly string[];
+  // Fortrinslisten til køen, med udekampe for hold, hvor de ikke tæller med.
+  rang?: readonly string[];
   // Hold, der kan vælges, når der bookes. Resten er kun med i køen.
   bookbare?: readonly string[];
   // Dage før kampdagen, hvor fortrinsretten holder op med at gælde.
@@ -106,6 +108,7 @@ export default function VeoSide({
   bookinger,
   iDag,
   hold: alleHold,
+  rang: rangProp,
   bookbare: bookbareProp,
   fristDage,
   kunLaes,
@@ -126,6 +129,7 @@ export default function VeoSide({
     () => (bookbareProp ?? alleHold).filter((h) => !mine || mine.includes(h)),
     [bookbareProp, alleHold, mine],
   );
+  const rang = rangProp ?? alleHold;
   // Den indloggede ansvarliges oplysninger går forud for de huskede.
   const lk = useCallback(
     () => (kontakt ? { ...laesKontakt(), ...kontakt } : laesKontakt()),
@@ -408,7 +412,7 @@ export default function VeoSide({
       return samtidig.length
         ? `Allerede booket ${dag}: ${navne}. Vælg hold for at se, om I får et kamera.`
         : `Begge kameraer er ledige ${dag} i tidsrummet.`;
-    const { plads, mister } = virkning(ny, bookinger, alleHold, fristDage);
+    const { plads, mister } = virkning(ny, bookinger, rang, fristDage);
     const kontakt = (l: VeoBooking[]) =>
       og(l.map((x) => `${x.hold} (${x.navn}${x.mobil ? `, ${visTlf(x.mobil)}` : ""})`));
     if (plads.venteliste)
@@ -418,7 +422,7 @@ export default function VeoSide({
     return samtidig.length
       ? `I får et kamera ${dag}. Samtidig: ${navne}.`
       : `Begge kameraer er ledige ${dag} i tidsrummet.`;
-  }, [bookinger, v, ude, retId, kunLaes, alleHold, fristDage]);
+  }, [bookinger, v, ude, retId, kunLaes, rang, fristDage]);
 
   const advarsel = status.startsWith("!");
 
@@ -869,7 +873,7 @@ export default function VeoSide({
               datoer={datoer}
               bookinger={bookinger}
               iDag={iDag}
-              hold={alleHold}
+              hold={rang}
               fristDage={fristDage}
               vaelgBooking={kunLaes ? undefined : ret}
               vaelgDag={
@@ -975,6 +979,7 @@ export default function VeoSide({
           bookinger={bookinger}
           iDag={iDag}
           hold={alleHold}
+          rang={rang}
           fristDage={fristDage}
           ret={kunLaes ? undefined : ret}
           slet={kunLaes ? undefined : slet}

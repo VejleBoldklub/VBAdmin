@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AdminPageShell } from "@/components/admin-page-shell";
-import { hentHoldListe } from "@/features/veobooking/data";
+import { hentFristDage, hentHoldListe, hentVeoBookinger } from "@/features/veobooking/data";
+import { danskTid } from "@/features/lokalebooking/regler";
 import VeoFaner from "../faner";
 import HoldListe from "./hold-liste";
 import { hentAnsvarlige } from "@/features/veobooking/traener";
@@ -13,7 +14,13 @@ import { hentAnsvarlige } from "@/features/veobooking/traener";
 export const dynamic = "force-dynamic";
 
 export default async function VeoHoldAdmin() {
-  const [hold, ansvarlige] = await Promise.all([hentHoldListe(), hentAnsvarlige()]);
+  const iDag = danskTid(new Date()).dato;
+  const [hold, ansvarlige, r, fristDage] = await Promise.all([
+    hentHoldListe(),
+    hentAnsvarlige(),
+    hentVeoBookinger(iDag, false),
+    hentFristDage(),
+  ]);
 
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Hold">
@@ -26,10 +33,12 @@ export default async function VeoHoldAdmin() {
           Indstillinger
         </Link>
         ). Kun holdets ansvarlige kan booke på trænersiden. De logger ind med deres mail og en kode. Tryk på et navn for at rette det. Sæt flueben ved &quot;Hent kampe fra DBUs hjemmeside og Banebooking&quot; for de hold, der bruger VEO meget:
-        så står deres kampe fra DBU og Banebooking i kalenderen og kan bookes med ét klik.
+        så står deres kampe fra DBU og Banebooking i kalenderen og kan bookes med ét klik. Fjerner du fluebenet ved
+        &quot;Udekampe tæller med&quot;, kommer holdets udekampe efter alle kampe med fortrinsret, men de kan stadig få
+        et ledigt kamera.
       </p>
       <div className="mt-6">
-        <HoldListe start={hold} ansvarlige={ansvarlige} />
+        <HoldListe start={hold} ansvarlige={ansvarlige} bookinger={r.ok ? r.bookinger : []} fristDage={fristDage} />
       </div>
     </AdminPageShell>
   );
