@@ -142,6 +142,7 @@ export async function gemVeoIndstillinger(raa: unknown): Promise<GemSvar> {
     svar_til: svarTil || null,
     kalender_link: link || null,
     banebooking_side: side,
+    mails_til_ansvarlige: x.mailsTilAnsvarlige === true,
     aendret: new Date().toISOString(),
   });
   if (error) {
