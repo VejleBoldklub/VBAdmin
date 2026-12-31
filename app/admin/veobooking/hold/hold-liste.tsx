@@ -182,7 +182,8 @@ export default function HoldListe({
             {gemte.includes(h.navn) ? (
               <AnsvarligeChips
                 ansvarlige={ansvarlige.filter((a) => !a.alleHold && a.hold.includes(h.navn))}
-                vaelg={(a) => setAaben({ hold: h.navn, a })}
+                alleHold={ansvarlige.filter((a) => a.alleHold)}
+                vaelg={(a) => setAaben({ hold: a.alleHold ? ALLE : h.navn, a })}
                 ny={() => setAaben({ hold: h.navn, a: null })}
               />
             ) : (
