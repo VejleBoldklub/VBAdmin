@@ -37,6 +37,7 @@ export default function IndstillingerForm({ start, overblik }: { start: Indstill
   const [svarTil, setSvarTil] = useState(start.svarTil ?? "");
   const [link, setLink] = useState(start.kalenderLink ?? "");
   const [side, setSide] = useState(start.banebookingSide ?? "");
+  const [mails, setMails] = useState(start.mailsTilAnsvarlige);
   const kt = start.kameraTid;
   const [tider, setTider] = useState({
     hjemmeFoer: String(kt.hjemmeFoer),
@@ -52,7 +53,7 @@ export default function IndstillingerForm({ start, overblik }: { start: Indstill
   const aendret =
     (Object.keys(tider) as (keyof typeof tider)[]).some((n) => tider[n] !== String(kt[n])) ||
     frist !== String(start.fristDage) || svarTil !== (start.svarTil ?? "") || link !== (start.kalenderLink ?? "") ||
-    side !== (start.banebookingSide ?? "");
+    side !== (start.banebookingSide ?? "") || mails !== start.mailsTilAnsvarlige;
 
   return (
     <div className="grid max-w-2xl gap-4">
@@ -61,7 +62,7 @@ export default function IndstillingerForm({ start, overblik }: { start: Indstill
         onSubmit={(e) => {
           e.preventDefault();
           koer(async () => {
-            const s = await gemVeoIndstillinger({ frist, svarTil, kalenderLink: link, banebookingSide: side, ...tider });
+            const s = await gemVeoIndstillinger({ frist, svarTil, kalenderLink: link, banebookingSide: side, mailsTilAnsvarlige: mails, ...tider });
             setBesked(s.ok ? { ok: true, tekst: "Gemt." } : { ok: false, tekst: s.fejl });
           });
         }}
@@ -135,6 +136,25 @@ export default function IndstillingerForm({ start, overblik }: { start: Indstill
           </div>
           <p className={HJAELP}>
             Gælder nye bookinger. Bookinger, der allerede er lavet, beholder deres tider. 180 min. er 3 timer.
+          </p>
+        </div>
+
+        <div className={`${KORT} ${mails ? "" : "border-amber-300 bg-amber-50"}`}>
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <input
+              type="checkbox"
+              checked={mails}
+              onChange={(e) => {
+                setMails(e.target.checked);
+                setBesked(null);
+              }}
+              className="h-4 w-4 accent-red-700"
+            />
+            Send mails til ansvarlige
+          </label>
+          <p className={HJAELP}>
+            Slået fra, til VEO er officielt i gang: mails om bookinger, flyttede kampe og konflikter går kun til
+            VEO-mailen herunder, ikke til bestillere og holdansvarlige. Koden til login sendes altid.
           </p>
         </div>
 

@@ -155,6 +155,10 @@ export type Indstillinger = {
   // Stien til den skjulte banebookingside. Kun her, aldrig i koden.
   banebookingSide: string | null;
   kameraTid: KameraTid;
+  // Slået fra indtil VEO er officielt i gang (Kim 31.12.2026): så går mails
+  // om bookinger og konflikter kun til VEO-mailen (svarTil), ikke til
+  // bestillere og ansvarlige. Login-koden sendes altid.
+  mailsTilAnsvarlige: boolean;
 };
 
 // VEO-bookingens indstillinger fra Admin. Kan de ikke læses, bruges standarden.
@@ -167,6 +171,7 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
     kalenderLink: null,
     banebookingSide: null,
     kameraTid: STANDARD_KAMERATID,
+    mailsTilAnsvarlige: false,
   };
   try {
     const { data, error } = await supabaseAdmin
@@ -189,6 +194,7 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
       hjemme_efter?: number;
       ude_foer?: number;
       ude_efter?: number;
+      mails_til_ansvarlige?: boolean | null;
     } | null;
     if (!d) return standard;
     return {
@@ -205,6 +211,7 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
         udeFoer: d.ude_foer ?? STANDARD_KAMERATID.udeFoer,
         udeEfter: d.ude_efter ?? STANDARD_KAMERATID.udeEfter,
       },
+      mailsTilAnsvarlige: d.mails_til_ansvarlige === true,
     };
   } catch (e) {
     console.error(

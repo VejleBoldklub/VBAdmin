@@ -2,6 +2,7 @@ import "server-only";
 import { sendMail } from "@/features/lokalebooking/mail";
 import { pladser, visKl, visTlf, type Plads, type VeoBooking } from "./koe";
 import { hentAnsvarlige } from "./traener";
+import { hentIndstillinger } from "./data";
 
 // Mails til de hold, en ændring rykker på eller af ventelisten.
 //
@@ -80,6 +81,14 @@ ${i.linjer.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5"
 // afsenderen (booking@), som ikke læses af den VEO-ansvarlige.
 export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | null): Promise<void> {
   if (!b.email) return;
+  // Mails til ansvarlige slået fra i Indstillinger: kun til VEO-mailen.
+  if (!(await hentIndstillinger()).mailsTilAnsvarlige) {
+    if (!svarTil) return;
+    const { html, tekst } = byg(`Hej. Denne mail var til ${b.navn || b.hold} (${b.email}), men mails til ansvarlige er slået fra i Admin, så den er kun sendt hertil.`, i);
+    const r = await sendMail({ til: svarTil, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo", ref: { tabel: "veo_bookinger", id: b.id } });
+    if (!r.ok) console.error(`VEO-mail om booking ${b.id} kunne ikke sendes: ${r.grund}`);
+    return;
+  }
   const { html, tekst } = byg(`Hej ${b.navn || b.hold}`, i);
   // VEO-adressen (svaradressen, veo.booking@) får en kopi af alle VEO-mails
   // (Kim 31.12.2026), så den VEO-ansvarlige kan følge med. Ikke koden til login.
@@ -98,7 +107,9 @@ export async function mailVeoAnsvarlige(
   // Sand, når VEO-adressen allerede har mailen som kopi af bestillerens.
   udenVeoAdresse = false,
 ): Promise<void> {
-  const ansvarlige = hold ? (await hentAnsvarlige())
+  const tilAnsvarlige = (await hentIndstillinger()).mailsTilAnsvarlige;
+  if (!tilAnsvarlige) udenVeoAdresse = false;
+  const ansvarlige = hold && tilAnsvarlige ? (await hentAnsvarlige())
         // Kun holdets egne ansvarlige. En ansvarlig for alle hold får kopi via veo.booking@.
         .filter((a) => !a.alleHold && a.hold.includes(hold)).map((a) => a.email) : [];
   const veo = svarTil && !udenVeoAdresse ? [svarTil.toLowerCase()] : [];
