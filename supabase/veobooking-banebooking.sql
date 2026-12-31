@@ -1,5 +1,5 @@
 -- VEO-booking: kampe fra klubbens banebooking (KlubOffice) ved siden af DBU's.
--- 'dbu' = DBU's kampprogram, 'banebooking' = vejleboldklub.dk/det-sker-i-vb-parken/banebooking-veo/.
+-- 'dbu' = DBU's kampprogram, 'banebooking' = den skjulte banebookingside på vejleboldklub.dk (adressen står i veo_indstillinger.banebooking_side).
 -- Manuelle kampe (manuel = true) har også 'dbu', men læses aldrig som kilde.
 -- Ingen ny tabel, så ingen nye grants.
 alter table public.veo_kampe add column if not exists kilde text not null default 'dbu';

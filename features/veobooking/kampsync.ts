@@ -109,7 +109,7 @@ export async function synkroniserKampe(tvungen = false): Promise<SyncResultat> {
   const flytninger = await flytBookinger(flyttet, gamle, hold, ind.fristDage, ind.svarTil, "DBU");
   const aflyste = await meldForsvundne(vaek, ind.svarTil, "DBU");
   const { samlet, usikre } = await samlDubletter(kampe, iDag);
-  const bane = await synkBanebooking(kampe, iDag, hold, ind.fristDage, ind.svarTil, ind.kampeStatus);
+  const bane = await synkBanebooking(kampe, iDag, hold, ind.fristDage, ind.svarTil, ind.kampeStatus, ind.banebookingSide);
 
   const dubletTekst =
     (samlet ? ` ${samlet} ${samlet === 1 ? "kamp" : "kampe"} skrevet ind i Admin er lagt sammen med DBU's.` : "") +
@@ -402,10 +402,11 @@ async function synkBanebooking(
   fristDage: number,
   svarTil: string | null,
   forrigeStatus: string | null,
+  skjultSide: string | null,
 ): Promise<string> {
   let alle: (VeoKamp & { slut: string | null })[];
   try {
-    alle = banekampe(await hentBanebooking(), hold).filter((k) => k.dato >= iDag);
+    alle = banekampe(await hentBanebooking(skjultSide), hold).filter((k) => k.dato >= iDag);
   } catch (e) {
     const grund = e instanceof Error ? e.message : String(e);
     console.error(`Kunne ikke hente banebooking: ${grund}`);

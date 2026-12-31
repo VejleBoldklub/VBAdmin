@@ -5,6 +5,7 @@ import { kraevAdgang } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { synkroniserKampe } from "@/features/veobooking/kampsync";
 import { normalEmail } from "@/features/veobooking/koe";
+import { banebookingSti } from "@/features/veobooking/banebooking";
 import { danskTid } from "@/features/lokalebooking/regler";
 
 // Gemmer holdene, deres fortrinsret, og om deres kampe vises i kalenderen.
@@ -92,6 +93,11 @@ export async function gemVeoIndstillinger(raa: unknown): Promise<GemSvar> {
   if (link && !/^https:\/\/([a-z0-9-]+\.)*vejleboldklub\.dk\//i.test(link))
     return { ok: false, fejl: "Linket skal være en adresse på vejleboldklub.dk, der starter med https://." };
 
+  const sideRaa = typeof x.banebookingSide === "string" ? x.banebookingSide.trim() : "";
+  const side = banebookingSti(sideRaa);
+  if (sideRaa && !side)
+    return { ok: false, fejl: "Banebookingsiden skal være en adresse på vejleboldklub.dk." };
+
   const min: Record<string, number> = {};
   for (const n of ["hjemmeFoer", "hjemmeEfter", "udeFoer", "udeEfter"]) {
     const t = typeof x[n] === "string" ? (x[n] as string).trim() : "";
@@ -110,6 +116,7 @@ export async function gemVeoIndstillinger(raa: unknown): Promise<GemSvar> {
     ude_efter: min.udeEfter,
     svar_til: svarTil || null,
     kalender_link: link || null,
+    banebooking_side: side,
     aendret: new Date().toISOString(),
   });
   if (error) {

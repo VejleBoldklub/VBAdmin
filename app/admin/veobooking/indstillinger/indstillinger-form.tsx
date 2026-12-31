@@ -36,6 +36,7 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
   const [frist, setFrist] = useState(String(start.fristDage));
   const [svarTil, setSvarTil] = useState(start.svarTil ?? "");
   const [link, setLink] = useState(start.kalenderLink ?? "");
+  const [side, setSide] = useState(start.banebookingSide ?? "");
   const kt = start.kameraTid;
   const [tider, setTider] = useState({
     hjemmeFoer: String(kt.hjemmeFoer),
@@ -50,7 +51,8 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
 
   const aendret =
     (Object.keys(tider) as (keyof typeof tider)[]).some((n) => tider[n] !== String(kt[n])) ||
-    frist !== String(start.fristDage) || svarTil !== (start.svarTil ?? "") || link !== (start.kalenderLink ?? "");
+    frist !== String(start.fristDage) || svarTil !== (start.svarTil ?? "") || link !== (start.kalenderLink ?? "") ||
+    side !== (start.banebookingSide ?? "");
 
   return (
     <div className="grid max-w-2xl gap-4">
@@ -59,7 +61,7 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
         onSubmit={(e) => {
           e.preventDefault();
           koer(async () => {
-            const s = await gemVeoIndstillinger({ frist, svarTil, kalenderLink: link, ...tider });
+            const s = await gemVeoIndstillinger({ frist, svarTil, kalenderLink: link, banebookingSide: side, ...tider });
             setBesked(s.ok ? { ok: true, tekst: "Gemt." } : { ok: false, tekst: s.fejl });
           });
         }}
@@ -190,6 +192,28 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
             )}
           </div>
           <p className={HJAELP}>Til trænernes Facebook-gruppe. Siden ligger bag Trænerlogin.</p>
+        </div>
+
+        <div className={KORT}>
+          <label htmlFor="baneside" className={MAERKAT}>
+            Skjult banebookingside
+          </label>
+          <input
+            id="baneside"
+            type="text"
+            value={side}
+            maxLength={200}
+            placeholder="https://www.vejleboldklub.dk/..."
+            onChange={(e) => {
+              setSide(e.target.value);
+              setBesked(null);
+            }}
+            className={`${FELT} mt-2 w-full`}
+          />
+          <p className={HJAELP}>
+            Siden uden login, som kampene fra banebookingen hentes fra hver nat. Adressen står kun her, så del den
+            ikke. Får siden ny adresse, så ret den her samme dag.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
