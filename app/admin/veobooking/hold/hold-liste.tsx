@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import {
   pladser,
   rangListe,
@@ -43,6 +43,14 @@ function skift(
   return { mister, faar };
 }
 
+// Listen med linjen på plads fra flyttet til plads til.
+function flyttet(l: string[], fra: number, til: number): string[] {
+  const n = [...l];
+  const [k] = n.splice(fra, 1);
+  n.splice(til, 0, k);
+  return n;
+}
+
 // Nøgle for formularen til en ansvarlig for alle hold.
 const ALLE = "*alle*";
 
@@ -74,7 +82,9 @@ export default function HoldListe({
   const startPrio = useMemo(() => rangListe(start), [start]);
   const [hold, setHold] = useState(start);
   const [prio, setPrio] = useState(startPrio);
-  const [traek, setTraek] = useState<number | null>(null);
+  // Træk: fra hvilken plads, og hvor linjen lander, hvis den slippes nu.
+  const [traek, setTraek] = useState<{ fra: number; til: number } | null>(null);
+  const raekker = useRef<(HTMLLIElement | null)[]>([]);
   const [nyt, setNyt] = useState("");
   const [besked, setBesked] = useState<{ ok: boolean; tekst: string } | null>(
     null,
@@ -177,7 +187,7 @@ export default function HoldListe({
       </div>
       <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
         {/* Prioriteringen: hvert hold hjemme og ude hver for sig (Kim
-            31.12.2026). Træk en linje, eller brug pilene (også på mobil). */}
+            31.12.2026). Kun træk og slip (Kim); på touch i håndtaget. */}
         <section aria-labelledby="prio-overskrift">
           <h2
             id="prio-overskrift"
@@ -185,59 +195,103 @@ export default function HoldListe({
           >
             Prioritering
           </h2>
-          <ol className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-            {prio.map((k, i) => {
-              const ude = k.startsWith("ude:");
-              const navn = ude ? k.slice(4) : k;
-              return (
-                <li
-                  key={k}
-                  draggable={!venter}
-                  onDragStart={() => setTraek(i)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (traek !== null) flyt(traek, i);
-                    setTraek(null);
-                  }}
-                  onDragEnd={() => setTraek(null)}
-                  className={`flex cursor-grab items-center gap-2 px-3 py-1.5 active:cursor-grabbing ${traek === i ? "opacity-40" : ""}`}
-                >
-                  <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">
-                    {i + 1}.
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm text-slate-950">
-                    <span className="font-semibold">{navn}</span>{" "}
-                    <span
-                      className={`ml-1 inline-block rounded px-1 text-[10px] font-bold leading-[14px] text-white ${ude ? "bg-slate-700" : "bg-red-700"}`}
+          <p className="px-3 pb-2 text-xs text-slate-500">
+            Træk i en linje for at ændre rækkefølgen. På mobil trækker du i prikkerne.
+          </p>
+          <ol className="select-none divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            {(traek ? flyttet(prio, traek.fra, traek.til) : prio).map(
+              (k, i) => {
+                const ude = k.startsWith("ude:");
+                const navn = ude ? k.slice(4) : k;
+                const plads = prio.indexOf(k);
+                const greb = traek !== null && plads === traek.fra;
+                return (
+                  <li
+                    key={k}
+                    ref={(el) => {
+                      raekker.current[i] = el;
+                    }}
+                    onPointerDown={(e) => {
+                      // Mus: hele linjen. Touch: kun håndtaget, så siden
+                      // stadig kan scrolles med fingeren.
+                      if (venter || e.button !== 0) return;
+                      const paaGreb = (e.target as HTMLElement).closest(
+                        "[data-greb]",
+                      );
+                      if (e.pointerType !== "mouse" && !paaGreb) return;
+                      e.preventDefault();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setTraek({ fra: plads, til: plads });
+                    }}
+                    onPointerMove={(e) => {
+                      if (!traek) return;
+                      // Landingspladsen: antal andre linjer, hvis midte er over fingeren.
+                      let til = 0;
+                      raekker.current.forEach((el, j) => {
+                        if (!el || j === traek.til) return;
+                        const r = el.getBoundingClientRect();
+                        if (r.top + r.height / 2 < e.clientY) til++;
+                      });
+                      if (til !== traek.til) setTraek({ ...traek, til });
+                      // Rul siden, når man trækker mod kanten.
+                      if (e.clientY < 60) window.scrollBy(0, -12);
+                      else if (e.clientY > window.innerHeight - 60)
+                        window.scrollBy(0, 12);
+                    }}
+                    onPointerUp={() => {
+                      if (traek) flyt(traek.fra, traek.til);
+                      setTraek(null);
+                    }}
+                    onPointerCancel={() => setTraek(null)}
+                    className={`flex cursor-grab items-center gap-2 px-2 py-1.5 ${greb ? "relative z-10 cursor-grabbing bg-red-50 shadow-md ring-2 ring-red-700" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      data-greb
+                      disabled={venter}
+                      onKeyDown={(e) => {
+                        // Tastatur: pil op/ned på håndtaget flytter linjen.
+                        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                          e.preventDefault();
+                          flyt(plads, plads + (e.key === "ArrowUp" ? -1 : 1));
+                        }
+                      }}
+                      aria-label={`Træk ${navn} ${ude ? "ude" : "hjemme"} (pil op/ned flytter)`}
+                      className="flex h-8 w-6 shrink-0 touch-none items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
                     >
-                      {ude ? "U" : "H"}
-                    </span>{" "}
-                    <span className="text-xs text-slate-500">
-                      {ude ? "ude" : "hjemme"}
+                      <svg
+                        width="10"
+                        height="16"
+                        viewBox="0 0 10 16"
+                        aria-hidden="true"
+                        fill="currentColor"
+                      >
+                        <circle cx="2" cy="2" r="1.5" />
+                        <circle cx="8" cy="2" r="1.5" />
+                        <circle cx="2" cy="8" r="1.5" />
+                        <circle cx="8" cy="8" r="1.5" />
+                        <circle cx="2" cy="14" r="1.5" />
+                        <circle cx="8" cy="14" r="1.5" />
+                      </svg>
+                    </button>
+                    <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">
+                      {i + 1}.
                     </span>
-                  </span>
-                  <button
-                    type="button"
-                    className={KNAP}
-                    disabled={i === 0 || venter}
-                    onClick={() => flyt(i, i - 1)}
-                    aria-label={`Flyt ${navn} ${ude ? "ude" : "hjemme"} op`}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className={KNAP}
-                    disabled={i === prio.length - 1 || venter}
-                    onClick={() => flyt(i, i + 1)}
-                    aria-label={`Flyt ${navn} ${ude ? "ude" : "hjemme"} ned`}
-                  >
-                    ↓
-                  </button>
-                </li>
-              );
-            })}
+                    <span className="min-w-0 flex-1 text-sm text-slate-950">
+                      <span className="font-semibold">{navn}</span>{" "}
+                      <span
+                        className={`ml-1 inline-block rounded px-1 text-[10px] font-bold leading-[14px] text-white ${ude ? "bg-slate-700" : "bg-red-700"}`}
+                      >
+                        {ude ? "U" : "H"}
+                      </span>{" "}
+                      <span className="text-xs text-slate-500">
+                        {ude ? "ude" : "hjemme"}
+                      </span>
+                    </span>
+                  </li>
+                );
+              },
+            )}
           </ol>
         </section>
 
