@@ -40,9 +40,9 @@ export function AdminPageShell({ children, eyebrow, title, wide = false }: Admin
           </Link>
           <Link
             href="/"
-            className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-white hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+            className="shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-white hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
           >
-            Forside
+            ← Hovedmenu
           </Link>
         </header>
 
