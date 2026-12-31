@@ -60,6 +60,7 @@ export async function sendNyAnmodning(a: {
     emne: `Ny anmodning: ${a.guideTitel} – ${a.navn}`,
     svarTil: a.mail,
     fraNavn: FRA_NAVN,
+    modul: "vejledninger",
     html: ramme(
       `<p><strong>${esc(a.navn)}</strong> (${esc(a.mail)}) har sendt en anmodning fra vejledningen <strong>${esc(a.guideTitel)}</strong>.</p>` +
         t.html +
@@ -91,6 +92,7 @@ export async function sendBeslutning(a: {
     emne: `${overskrift}: ${a.guideTitel}`,
     svarTil: anmodningsModtager(),
     fraNavn: FRA_NAVN,
+    modul: "vejledninger",
     html: ramme(
       `<p>Hej ${esc(a.navn)}</p>` +
         `<p><strong style="color:${godkendt ? "#2f7d4a" : "#a50d12"}">${overskrift}.</strong></p>` +

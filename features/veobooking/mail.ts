@@ -84,7 +84,7 @@ export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | n
   // VEO-adressen (svaradressen, veo.booking@) får en kopi af alle VEO-mails
   // (Kim 31.12.2026), så den VEO-ansvarlige kan følge med. Ikke koden til login.
   const cc = svarTil && svarTil.toLowerCase() !== b.email.toLowerCase() ? svarTil : null;
-  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo", cc });
+  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo", cc, ref: { tabel: "veo_bookinger", id: b.id } });
   if (!r.ok) console.error(`VEO-mail til booking ${b.id} kunne ikke sendes: ${r.grund}`);
 }
 

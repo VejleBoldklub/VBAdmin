@@ -95,6 +95,7 @@ export async function varslOmNyBooking(varsel: NyBookingVarsel): Promise<void> {
         html: kvittering.html,
         tekst: kvittering.tekst,
         svarTil: lokale.ansvarligEmail,
+        ref: { tabel: "lokale_bookinger", id: varsel.id },
       }),
     ];
 
@@ -122,6 +123,7 @@ export async function varslOmNyBooking(varsel: NyBookingVarsel): Promise<void> {
             // ansvarlige selv. Det er hurtigste vej til at spørge om noget, før
             // der tages stilling.
             svarTil: varsel.email,
+            ref: { tabel: "lokale_bookinger", id: varsel.id },
           })
         );
       } else {

@@ -4,6 +4,8 @@ import { Inaktivitetsvagt } from "@/components/inaktivitetsvagt";
 import { ModuleCard, type ModuleCardProps } from "@/components/module-card";
 import { hentBruger, harAdgangTil, type Modul } from "@/lib/adgang";
 import { logUd } from "@/app/login/actions";
+import { hentMailFejl } from "@/features/mailfejl/data";
+import { MailFejlBoks } from "@/features/mailfejl/boks";
 
 // Forsiden viser, hvem der er logget ind, og kræver derfor en session.
 export const dynamic = "force-dynamic";
@@ -95,6 +97,17 @@ export default async function Home() {
   //
   // At kortet er synligt giver ingen adgang. proxy.ts afviser ruten, og hver
   // handling kontrollerer sig selv.
+  // Mails, der ikke kunne sendes, i de moduler brugeren har adgang til.
+  const mailFejl = (await hentMailFejl(bruger)).map((f) => ({
+    id: f.id,
+    oprettet: f.oprettet,
+    til: f.til,
+    emne: f.emne,
+    grund: f.grund,
+    gensend: f.gensend,
+    forsoeg: f.forsoeg,
+  }));
+
   const kort = modules.map((m) => ({
     ...m,
     laast: m.kunAdministrator
@@ -137,6 +150,8 @@ export default async function Home() {
             </form>
           </div>
         </header>
+
+        <MailFejlBoks raekker={mailFejl} />
 
         <section className="py-8 sm:py-10" aria-labelledby="modules-title">
           <div className="mb-5 flex items-end justify-between gap-6">
