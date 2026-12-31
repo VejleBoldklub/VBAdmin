@@ -28,7 +28,7 @@ export default async function VeoHoldAdmin() {
       <VeoFaner aktiv="hold" />
       <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-600">
         Prioritering til venstre er fortrinsretten for bookinger lavet i god tid, med hvert holds
-        hjemme- og udekampe hver for sig. Træk en linje eller brug pilene (se også{" "}
+        hjemme- og udekampe hver for sig (se også{" "}
         <Link href="/admin/veobooking/indstillinger" className="font-semibold text-red-700 underline underline-offset-2">
           Indstillinger
         </Link>
