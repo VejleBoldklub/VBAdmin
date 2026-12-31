@@ -1,3 +1,4 @@
+import { gemFaelles, laesFaelles } from "@/lib/husk-kontakt";
 import { FOERSTE, GAMLE_NAVNE, klokke, KVARTER, SIDSTE } from "@/features/veobooking/koe";
 
 // Delt af VEO-siderne.
@@ -15,20 +16,20 @@ const HUSK = "veo-kontakt";
 export type Kontakt = { navn: string; mobil: string; hold: string; email: string };
 
 export function laesKontakt(): Kontakt {
+  // Navn, mail og mobil deles med lokalebooking (lib/husk-kontakt.ts).
+  const f = laesFaelles();
+  let hold = "";
   try {
     const v = JSON.parse(localStorage.getItem(HUSK) ?? "{}") as Record<string, unknown>;
-    return {
-      navn: typeof v.navn === "string" ? v.navn : "",
-      mobil: typeof v.mobil === "string" ? v.mobil : "",
-      hold: typeof v.hold === "string" ? (GAMLE_NAVNE[v.hold] ?? v.hold) : "",
-      email: typeof v.email === "string" ? v.email : "",
-    };
+    if (typeof v.hold === "string") hold = GAMLE_NAVNE[v.hold] ?? v.hold;
   } catch {
-    return { navn: "", mobil: "", hold: "", email: "" };
+    // Intet hold husket.
   }
+  return { navn: f.navn ?? "", mobil: f.mobil ?? "", hold, email: f.email ?? "" };
 }
 
 export function huskKontakt(navn: string, mobil: string, hold: string, email: string) {
+  gemFaelles({ navn, mobil, email });
   try {
     localStorage.setItem(HUSK, JSON.stringify({ navn, mobil, hold, email }));
   } catch {

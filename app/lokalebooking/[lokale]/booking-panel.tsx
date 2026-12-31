@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
+import { EMAIL } from "@/features/lokalebooking/felter";
 import { gemKontakt, laesKontakt, type HuskedeKontakt } from "@/features/lokalebooking/husk-kontakt";
 import { foreslaaSlut, type DagBooking, type Slot } from "@/features/lokalebooking/gitter";
 import {
@@ -128,7 +129,11 @@ export default function BookingPanel({
       const v = fd.get(n);
       return typeof v === "string" ? v.trim() : "";
     };
-    sendt.current = { navn: felt("navn"), email: felt("email"), mobil: felt("mobil"), hold: felt("hold") };
+    const k = { navn: felt("navn"), email: felt("email"), mobil: felt("mobil"), hold: felt("hold") };
+    sendt.current = k;
+    // Gemmes allerede ved afsendelse, når felterne ser rigtige ud, så de er
+    // husket, selv om bookingen afvises af en anden grund (fx optaget tid).
+    if (k.navn.length >= 2 && EMAIL.test(k.email) && k.mobil.length >= 6) gemKontakt(k);
     formAction(fd);
   };
 

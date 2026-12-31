@@ -1,29 +1,36 @@
 // Husker bookerens kontaktoplysninger i browseren, så de er udfyldt næste gang.
 //
-// Klubbens hjemmeside fortæller ikke iframen, hvem der er logget ind på
-// Trænerlogin, så det er det nærmeste, vi kommer. Oplysningerne bliver på
-// brugerens egen enhed og sendes ikke nogen steder hen, før de bruges i en
-// booking. Gemmes først, når en booking er lykkedes, så en tastefejl i en
-// afvist formular ikke bliver husket.
+// Navn, mail og mobil deles med VEO-booking (se lib/husk-kontakt.ts). Holdet
+// huskes kun her. Gemmes, når bookingen sendes, så de er der næste gang, også
+// hvis bookingen blev afvist af en anden grund end kontaktfelterne.
 
-export type HuskedeKontakt = { navn: string; email: string; mobil: string; hold: string };
+import { gemFaelles, laesFaelles } from "@/lib/husk-kontakt";
+
+export type HuskedeKontakt = {
+  navn: string;
+  email: string;
+  mobil: string;
+  hold: string;
+};
 
 const NOEGLE = "vb-booking-kontakt";
 
 export function laesKontakt(): Partial<HuskedeKontakt> {
+  const ud: Partial<HuskedeKontakt> = { ...laesFaelles() };
   try {
-    const v = JSON.parse(localStorage.getItem(NOEGLE) ?? "{}") as Record<string, unknown>;
-    const ud: Partial<HuskedeKontakt> = {};
-    for (const k of ["navn", "email", "mobil", "hold"] as const) {
-      if (typeof v[k] === "string") ud[k] = (v[k] as string).slice(0, 200);
-    }
-    return ud;
+    const v = JSON.parse(localStorage.getItem(NOEGLE) ?? "{}") as Record<
+      string,
+      unknown
+    >;
+    if (typeof v.hold === "string") ud.hold = v.hold.slice(0, 200);
   } catch {
-    return {};
+    // Ingen hold husket.
   }
+  return ud;
 }
 
 export function gemKontakt(k: HuskedeKontakt) {
+  gemFaelles(k);
   try {
     localStorage.setItem(NOEGLE, JSON.stringify(k));
   } catch {

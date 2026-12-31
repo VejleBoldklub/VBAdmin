@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { kraevAdgang } from "@/lib/adgang";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { afgoerViaId, aflysSerieViaId, aflysViaId } from "./beslutning";
+import { tjekFelter, tomTilNull } from "./felter";
 import type { BeslutResultat } from "./types";
 
 // Godkendelse og afvisning fra adminfladen.
@@ -136,4 +138,66 @@ export async function annullerSerie(serieId: string): Promise<BeslutResultat> {
   revalidatePath(ADMIN_STI);
 
   return svar;
+}
+
+// Ret bookerens kontaktoplysninger (navn, mail, mobil, hold).
+//
+// Bookingsiden husker oplysningerne i browseren, fordi klubbens Trænerlogin ikke
+// fortæller, hvem man er. Har nogen skrevet forkert, eller skal en booking stå på
+// en anden, rettes det her. Ingen mail: det er en rettelse, ikke en ny aftale.
+//
+// Hører bookingen til en serie, kan rettelsen gælde hele serien. Det er som regel
+// det, man vil, da en serie har én booker.
+export async function retKontakt(
+  id: string,
+  felter: { navn: string; email: string; mobil: string; hold: string },
+  helSerie: boolean
+): Promise<BeslutResultat> {
+  if (!(await kraevAdgang("lokalebooking"))) {
+    console.error("Afvist forsøg på at rette kontakt uden gyldig admin-adgang.");
+    return { ok: false, fejl: IKKE_ADMIN };
+  }
+
+  if (!UUID.test(id)) {
+    return { ok: false, fejl: GENERISK };
+  }
+
+  const v = {
+    navn: felter.navn.trim(),
+    email: felter.email.trim(),
+    mobil: felter.mobil.trim(),
+    hold: felter.hold.trim(),
+  };
+  // Formålet røres ikke, så det sendes som et gyldigt fyld til den fælles kontrol.
+  const fejl = tjekFelter({ ...v, formaal: "x", besked: "" });
+  if (fejl.length > 0) return { ok: false, fejl: fejl.join(" ") };
+
+  const nye = { navn: v.navn, email: v.email, mobil: v.mobil, hold: tomTilNull(v.hold) };
+
+  let serieId: string | null = null;
+  if (helSerie) {
+    const { data, error } = await supabaseAdmin
+      .from("lokale_bookinger")
+      .select("serie_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) {
+      console.error("Kunne ikke slå bookingen op ved rettelse af kontakt:", error);
+      return { ok: false, fejl: GENERISK };
+    }
+    serieId = (data?.serie_id as string | null) ?? null;
+  }
+
+  const forespoergsel = supabaseAdmin.from("lokale_bookinger").update(nye);
+  const { error } = serieId
+    ? await forespoergsel.eq("serie_id", serieId)
+    : await forespoergsel.eq("id", id);
+
+  if (error) {
+    console.error("Kunne ikke rette kontaktoplysninger:", error);
+    return { ok: false, fejl: GENERISK };
+  }
+
+  revalidatePath(ADMIN_STI);
+  return { ok: true };
 }

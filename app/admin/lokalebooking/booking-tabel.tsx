@@ -3,6 +3,7 @@ import { findLokale } from "@/features/lokalebooking/lokaler";
 import { tidsrumDelt } from "@/features/lokalebooking/regler";
 import type { Booking, SerieVisning } from "@/features/lokalebooking/types";
 import AnnullerKnap from "./annuller-knap";
+import RetKontaktKnap from "./ret-kontakt-knap";
 
 // Den samlede liste. Ren visning uden tilstand, så den bliver på serveren —
 // kontaktoplysningerne skal ikke længere ud end nødvendigt.
@@ -132,14 +133,24 @@ export default function BookingTabel({ bookinger, serier }: BookingTabelProps) {
                       tilbage på, og en knap, der altid fejler, er værre end
                       ingen. */}
                   {(booking.status === "afventer" || booking.status === "bekraeftet") && (
-                    <AnnullerKnap
-                      id={booking.id}
-                      lokaleNavn={lokale?.navn ?? booking.lokale}
-                      dag={dag}
-                      klokke={klokke}
-                      serie={serie}
-                      kompakt
-                    />
+                    <span className="inline-flex flex-wrap justify-end gap-1.5">
+                      <RetKontaktKnap
+                        id={booking.id}
+                        navn={booking.navn}
+                        email={booking.email}
+                        mobil={booking.mobil}
+                        hold={booking.hold}
+                        erSerie={serie !== undefined}
+                      />
+                      <AnnullerKnap
+                        id={booking.id}
+                        lokaleNavn={lokale?.navn ?? booking.lokale}
+                        dag={dag}
+                        klokke={klokke}
+                        serie={serie}
+                        kompakt
+                      />
+                    </span>
                   )}
                 </td>
               </tr>
