@@ -162,7 +162,18 @@ export default function TraenerLogin({ traener }: Props) {
           </button>
         </form>
       )}
-      {besked && trin === "kode" && <p className="mt-2 text-sm text-slate-700">{besked}</p>}
+      {/* Samme tekst til alle, så det ikke afsløres, om en mail er oprettet, men
+          så den, der ikke er oprettet, ved, hvad de skal gøre (Kim 31.12.2026). */}
+      {besked && trin === "kode" && (
+        <p className="mt-2 text-sm text-slate-700">
+          Er din mail oprettet som ansvarlig for et hold, får du en kode om et øjeblik. Kommer den ikke, så tjek spam,
+          eller skriv til{" "}
+          <a href="mailto:veo.booking@vejleboldklub.dk" className="font-semibold text-red-700 underline underline-offset-2">
+            veo.booking@vejleboldklub.dk
+          </a>{" "}
+          for at blive oprettet.
+        </p>
+      )}
       {fejl && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {fejl}
