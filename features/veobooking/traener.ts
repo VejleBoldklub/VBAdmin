@@ -20,7 +20,17 @@ export const COOKIE = "veo_traener";
 const DAGE = 180;
 const KODE_MIN = 60;
 
-export type Traener = { id: string; navn: string; email: string; mobil: string; hold: string[] };
+// alleHold: ansvarlig for alle hold, også dem, der oprettes senere (fx Jan).
+// Så står alle holdene i `hold`, når personen er logget ind på trænersiden.
+export type Traener = { id: string; navn: string; email: string; mobil: string; hold: string[]; alleHold: boolean };
+
+type Raekke = Omit<Traener, "alleHold"> & { alle_hold: boolean | null };
+const somTraener = ({ alle_hold, ...r }: Raekke): Traener => ({ ...r, hold: r.hold ?? [], alleHold: alle_hold === true });
+
+async function alleHoldNavne(): Promise<string[]> {
+  const { data } = await supabaseAdmin.from("veo_hold").select("navn").order("raekkefoelge");
+  return ((data ?? []) as { navn: string }[]).map((h) => h.navn);
+}
 
 export type Hvem = { admin: boolean; traener: Traener | null };
 
@@ -33,13 +43,13 @@ export type Ansvarlig = Traener;
 export async function hentAnsvarlige(): Promise<Ansvarlig[]> {
   const { data, error } = await supabaseAdmin
     .from("veo_ansvarlige")
-    .select("id,navn,email,mobil,hold")
+    .select("id,navn,email,mobil,hold,alle_hold")
     .order("navn");
   if (error) {
     console.error(`Kunne ikke læse VEO-ansvarlige: ${error.message}`);
     return [];
   }
-  return (data ?? []) as Ansvarlig[];
+  return ((data ?? []) as Raekke[]).map(somTraener);
 }
 
 export async function hentTraener(): Promise<Traener | null> {
@@ -47,12 +57,13 @@ export async function hentTraener(): Promise<Traener | null> {
   if (!token || !/^[A-Za-z0-9_-]{30,80}$/.test(token)) return null;
   const { data } = await supabaseAdmin
     .from("veo_sessioner")
-    .select("udloeber, veo_ansvarlige(id,navn,email,mobil,hold)")
+    .select("udloeber, veo_ansvarlige(id,navn,email,mobil,hold,alle_hold)")
     .eq("token_hash", hash(token))
     .maybeSingle();
-  const r = data as { udloeber: string; veo_ansvarlige: Traener | null } | null;
+  const r = data as { udloeber: string; veo_ansvarlige: Raekke | null } | null;
   if (!r?.veo_ansvarlige || Date.parse(r.udloeber) < Date.now()) return null;
-  return r.veo_ansvarlige;
+  const t = somTraener(r.veo_ansvarlige);
+  return t.alleHold ? { ...t, hold: await alleHoldNavne() } : t;
 }
 
 // Kom kaldet fra Admin-modulet? Next sender sidens adresse som Referer ved

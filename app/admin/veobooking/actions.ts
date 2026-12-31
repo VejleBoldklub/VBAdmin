@@ -343,7 +343,8 @@ export async function gemVeoAnsvarlig(raa: unknown, id: unknown): Promise<GemSva
   const gyldige = new Set(((kendte ?? []) as { navn: string }[]).map((h) => h.navn));
   const valgte = [...new Set(hold)].filter((h) => gyldige.has(h));
 
-  const raekke = { navn, email, mobil, hold: valgte };
+  const alleHold = x.alleHold === true;
+  const raekke = { navn, email, mobil, hold: alleHold ? [] : valgte, alle_hold: alleHold };
   const { error } =
     typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)
       ? await supabaseAdmin.from("veo_ansvarlige").update(raekke).eq("id", id)
