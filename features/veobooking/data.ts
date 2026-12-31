@@ -151,6 +151,8 @@ export type Indstillinger = {
   kampeHentet: string | null;
   kampeStatus: string | null;
   kalenderLink: string | null;
+  // Stien til den skjulte banebookingside. Kun her, aldrig i koden.
+  banebookingSide: string | null;
   kameraTid: KameraTid;
 };
 
@@ -162,6 +164,7 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
     kampeHentet: null,
     kampeStatus: null,
     kalenderLink: null,
+    banebookingSide: null,
     kameraTid: STANDARD_KAMERATID,
   };
   try {
@@ -180,6 +183,7 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
       kampe_hentet: string | null;
       kampe_status: string | null;
       kalender_link: string | null;
+      banebooking_side?: string | null;
       hjemme_foer?: number;
       hjemme_efter?: number;
       ude_foer?: number;
@@ -193,6 +197,7 @@ export async function hentIndstillinger(): Promise<Indstillinger> {
       kampeHentet: d.kampe_hentet,
       kampeStatus: d.kampe_status,
       kalenderLink: d.kalender_link || null,
+      banebookingSide: d.banebooking_side || null,
       kameraTid: {
         hjemmeFoer: d.hjemme_foer ?? STANDARD_KAMERATID.hjemmeFoer,
         hjemmeEfter: d.hjemme_efter ?? STANDARD_KAMERATID.hjemmeEfter,

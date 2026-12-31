@@ -6,9 +6,11 @@
 // stadig. Står en kamp begge steder, gælder DBU's (se kampsync.ts).
 //
 // Kilden er to offentlige sider på klubbens hjemmeside:
-// - /det-sker-i-vb-parken/banebooking-veo/: en skjult kopi af "VB Parken de
-//   næste 4 måneder" fra Trænerlogin. Den har ikke menupunkt og kræver ikke
-//   login (Kim, 30.12.2026), så natten kan hente den uden et kodeord.
+// - En skjult kopi af "VB Parken de næste 4 måneder" fra Trænerlogin. Den har
+//   ikke menupunkt og kræver ikke login (Kim, 30.12.2026), så natten kan hente
+//   den uden et kodeord. Adressen står kun i Admin > VEO-booking >
+//   Indstillinger (veo_indstillinger.banebooking_side), ikke i koden, da koden
+//   er offentlig på GitHub. Skriv den aldrig i koden, commits eller PR'er.
 // - /det-sker-i-vb-parken/vb-parken-en-uge-frem/: de næste 7 dage, da listen
 //   med 4 måneder først begynder om en uge.
 //
@@ -20,10 +22,23 @@
 import { holdFor, type DbuKamp, type VeoKamp } from "./dbu";
 
 const BASE = "https://www.vejleboldklub.dk";
-export const BANEBOOKING_SIDER = [
-  "/det-sker-i-vb-parken/vb-parken-en-uge-frem/",
-  "/det-sker-i-vb-parken/banebooking-veo/",
-];
+const UGE_SIDE = "/det-sker-i-vb-parken/vb-parken-en-uge-frem/";
+
+// Gør en adresse fra Admin til en sti på vejleboldklub.dk, fx "/a/b/".
+// Tager både en hel adresse og en sti. Andet end vejleboldklub.dk giver null.
+export function banebookingSti(raa: string | null | undefined): string | null {
+  const v = (raa ?? "").trim();
+  if (!v) return null;
+  let sti = v;
+  const m = v.match(/^https:\/\/(?:www\.)?vejleboldklub\.dk(\/.*)$/i);
+  if (m) sti = m[1];
+  else if (/^[a-z]+:/i.test(v) || v.startsWith("//")) return null;
+  sti = sti.split(/[?#]/)[0];
+  if (!sti.startsWith("/")) sti = `/${sti}`;
+  if (!sti.endsWith("/")) sti = `${sti}/`;
+  if (!/^\/[a-z0-9\-_/]+\/$/i.test(sti) || sti.includes("//")) return null;
+  return sti;
+}
 const AGENT = "Mozilla/5.0 (compatible; VBAdmin VEO-booking; Vejle Boldklub)";
 
 export type BaneKamp = {
@@ -173,21 +188,33 @@ export function banekampe(raa: BaneKamp[], hold: readonly string[]): (VeoKamp & 
   return ud;
 }
 
-async function hent(sti: string): Promise<string> {
+async function hent([sti, navn]: [string, string]): Promise<string> {
   const r = await fetch(`${BASE}${sti}`, {
     headers: { "User-Agent": AGENT, "Accept-Language": "da" },
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   });
-  if (!r.ok) throw new Error(`Hjemmesiden svarede ${r.status} på ${sti}`);
+  if (!r.ok) throw new Error(`Hjemmesiden svarede ${r.status} på ${navn}`);
   const html = await r.text();
-  if (!/activities-list-item/.test(html)) throw new Error(`Ingen banebookinger på ${sti}. Er siden flyttet eller lukket?`);
+  if (!/activities-list-item/.test(html)) throw new Error(`Ingen banebookinger på ${navn}. Er siden flyttet eller lukket?`);
   return html;
 }
 
 // Kampene fra begge sider. Fejler én side, fejler det hele, så kampe ikke
 // fejlagtigt meldes forsvundet.
-export async function hentBanebooking(): Promise<BaneKamp[]> {
-  const sider = await Promise.all(BANEBOOKING_SIDER.map(hent));
+export async function hentBanebooking(skjultSide: string | null): Promise<BaneKamp[]> {
+  const skjult = banebookingSti(skjultSide);
+  if (!skjult)
+    throw new Error(
+      "Adressen på den skjulte banebookingside mangler i Admin > VEO-booking > Indstillinger.",
+    );
+  const sider = await Promise.all(
+    (
+      [
+        [UGE_SIDE, UGE_SIDE],
+        [skjult, "den skjulte banebookingside"],
+      ] as [string, string][]
+    ).map(hent),
+  );
   return sider.flatMap(laesBanebooking);
 }
