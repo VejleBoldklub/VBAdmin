@@ -261,7 +261,7 @@ export default function IndstillingerForm({ start, overblik }: { start: Indstill
             {overblik.skjulteHold.length > 0 && (
               <>
                 {" "}
-                {overblik.i_alt - overblik.vises} er for hold uden fluebenet &quot;Hent kampe fra DBUs hjemmeside og Banebooking&quot; under Hold:{" "}
+                {overblik.i_alt - overblik.vises} er for hold uden fluebenet &quot;Vis kampe automatisk&quot; under Hold:{" "}
                 {overblik.skjulteHold.map((h) => `${h.hold} (${h.antal})`).join(", ")}.
               </>
             )}

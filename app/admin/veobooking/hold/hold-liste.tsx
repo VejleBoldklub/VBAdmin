@@ -4,6 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   pladser,
   rangListe,
+  udeNoegle,
   visKl,
   type VeoBooking,
 } from "@/features/veobooking/koe";
@@ -21,12 +22,10 @@ const FELT =
 // regnet ud med den gemte og den nye fortrinsliste.
 function skift(
   bookinger: VeoBooking[],
-  foer: HoldRaekke[],
-  efter: HoldRaekke[],
+  r0: string[],
+  r1: string[],
   fristDage: number,
 ) {
-  const r0 = rangListe(foer);
-  const r1 = rangListe(efter);
   const mister: VeoBooking[] = [];
   const faar: VeoBooking[] = [];
   const dage = new Map<string, VeoBooking[]>();
@@ -72,31 +71,41 @@ export default function HoldListe({
     a: Ansvarlig | null;
   } | null>(null);
   const gemte = start.map((h) => h.navn);
+  const startPrio = useMemo(() => rangListe(start), [start]);
   const [hold, setHold] = useState(start);
+  const [prio, setPrio] = useState(startPrio);
+  const [traek, setTraek] = useState<number | null>(null);
   const [nyt, setNyt] = useState("");
   const [besked, setBesked] = useState<{ ok: boolean; tekst: string } | null>(
     null,
   );
   const [venter, gem] = useTransition();
 
-  const aendret = JSON.stringify(hold) !== JSON.stringify(start);
+  const aendret =
+    JSON.stringify(hold) !== JSON.stringify(start) ||
+    JSON.stringify(prio) !== JSON.stringify(startPrio);
   const virkning = useMemo(
     () =>
-      aendret
-        ? skift(bookinger, start, hold, fristDage)
+      JSON.stringify(prio) !== JSON.stringify(startPrio)
+        ? skift(bookinger, startPrio, prio, fristDage)
         : { mister: [], faar: [] },
-    [aendret, bookinger, start, hold, fristDage],
+    [bookinger, startPrio, prio, fristDage],
   );
 
-  const opdater = (n: HoldRaekke[]) => {
+  const opdater = (n: HoldRaekke[], p = prio) => {
     setHold(n);
+    setPrio(p);
     setBesked(null);
   };
 
-  const flyt = (i: number, d: number) => {
-    const n = [...hold];
-    [n[i], n[i + d]] = [n[i + d], n[i]];
-    opdater(n);
+  // Flyt en linje i prioriteringen fra plads i til plads j.
+  const flyt = (i: number, j: number) => {
+    if (j < 0 || j >= prio.length || i === j) return;
+    const n = [...prio];
+    const [k] = n.splice(i, 1);
+    n.splice(j, 0, k);
+    setPrio(n);
+    setBesked(null);
   };
 
   const tilfoej = (e: React.FormEvent) => {
@@ -108,7 +117,20 @@ export default function HoldListe({
         ok: false,
         tekst: `${navn} står allerede på listen.`,
       });
-    opdater([...hold, { navn, visKampe: false, udeTaeller: true }]);
+    // Et nyt hold kommer bagerst, både hjemme og ude.
+    opdater(
+      [
+        ...hold,
+        {
+          navn,
+          visKampe: false,
+          udeTaeller: true,
+          rangHjemme: null,
+          rangUde: null,
+        },
+      ],
+      [...prio, navn, udeNoegle(navn)],
+    );
     setNyt("");
   };
 
@@ -118,7 +140,9 @@ export default function HoldListe({
           booke for alle hold, men et hold uden egen ansvarlig vises stadig sådan,
           og mails om holdets konflikter går kun til holdets egne. */}
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-        <span className="text-sm font-semibold text-slate-950">Ansvarlige for alle hold:</span>
+        <span className="text-sm font-semibold text-slate-950">
+          Ansvarlige for alle hold:
+        </span>
         {ansvarlige
           .filter((a) => a.alleHold)
           .map((a) => (
@@ -151,142 +175,181 @@ export default function HoldListe({
           </div>
         )}
       </div>
-      <div
-        className="hidden gap-3 px-3 pb-1 text-xs font-semibold text-slate-500 md:grid md:grid-cols-[2rem_10rem_minmax(0,1fr)_6.5rem_6.5rem_8.5rem] md:items-center"
-        aria-hidden="true"
-      >
-        <span />
-        <span>Hold</span>
-        <span>Ansvarlige</span>
-        <span
-          className="text-center"
-          title="Hent kampe fra DBUs hjemmeside og Banebooking"
-        >
-          Hent kampe
-        </span>
-        <span className="text-center">Udekampe tæller med</span>
-        <span />
-      </div>
-      <ol className=" divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-        {hold.map((h, i) => (
-          <li
-            key={h.navn}
-            className="flex flex-wrap items-center gap-3 px-3 py-2 md:grid md:grid-cols-[2rem_10rem_minmax(0,1fr)_6.5rem_6.5rem_8.5rem] md:items-center"
+      <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+        {/* Prioriteringen: hvert hold hjemme og ude hver for sig (Kim
+            31.12.2026). Træk en linje, eller brug pilene (også på mobil). */}
+        <section aria-labelledby="prio-overskrift">
+          <h2
+            id="prio-overskrift"
+            className="px-3 pb-1 text-xs font-semibold text-slate-500"
           >
-            <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">
-              {i + 1}.
-            </span>
-            <span className="w-40 text-sm font-semibold text-slate-950 md:w-auto">
-              {h.navn}
-            </span>
-            {gemte.includes(h.navn) ? (
-              <AnsvarligeChips
-                ansvarlige={ansvarlige.filter((a) => !a.alleHold && a.hold.includes(h.navn))}
-                alleHold={ansvarlige.filter((a) => a.alleHold)}
-                vaelg={(a) => setAaben({ hold: a.alleHold ? ALLE : h.navn, a })}
-                ny={() => setAaben({ hold: h.navn, a: null })}
-              />
-            ) : (
-              <span className="min-w-0 flex-1 text-xs text-slate-500">
-                Gem holdet først
-              </span>
-            )}
-            <label
-              className="flex items-center gap-1.5 text-sm text-slate-700 md:justify-center"
-              title="Hent kampe fra DBUs hjemmeside og Banebooking"
-            >
-              <input
-                type="checkbox"
-                checked={h.visKampe}
-                disabled={venter}
-                onChange={(e) =>
-                  opdater(
-                    hold.map((x, j) =>
-                      j === i ? { ...x, visKampe: e.target.checked } : x,
-                    ),
-                  )
-                }
-                className="h-4 w-4 accent-red-700"
-              />
-              <span className="md:sr-only">
-                Hent kampe fra DBUs hjemmeside og Banebooking
-              </span>
-            </label>
-            <label className="flex items-center gap-1.5 text-sm text-slate-700 md:justify-center">
-              <input
-                type="checkbox"
-                checked={h.udeTaeller}
-                disabled={venter}
-                onChange={(e) =>
-                  opdater(
-                    hold.map((x, j) =>
-                      j === i ? { ...x, udeTaeller: e.target.checked } : x,
-                    ),
-                  )
-                }
-                className="h-4 w-4 accent-red-700"
-              />
-              <span className="md:sr-only">Udekampe tæller med</span>
-            </label>
-            <span className="flex gap-1.5">
-              <button
-                type="button"
-                className={KNAP}
-                disabled={i === 0 || venter}
-                onClick={() => flyt(i, -1)}
-                aria-label={`Flyt ${h.navn} op`}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className={KNAP}
-                disabled={i === hold.length - 1 || venter}
-                onClick={() => flyt(i, 1)}
-                aria-label={`Flyt ${h.navn} ned`}
-              >
-                ↓
-              </button>
-              <button
-                type="button"
-                className={KNAP}
-                disabled={hold.length === 1 || venter}
-                onClick={() => opdater(hold.filter((_, j) => j !== i))}
-              >
-                Slet
-              </button>
-            </span>
-            {aaben?.hold === h.navn && (
-              <div className="basis-full md:col-span-full">
-                <AnsvarligForm
-                  key={aaben.a?.id ?? "ny"}
-                  start={aaben.a ?? { hold: [h.navn] }}
-                  hold={gemte}
-                  alle={ansvarlige}
-                  luk={() => setAaben(null)}
-                />
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
+            Prioritering
+          </h2>
+          <ol className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            {prio.map((k, i) => {
+              const ude = k.startsWith("ude:");
+              const navn = ude ? k.slice(4) : k;
+              return (
+                <li
+                  key={k}
+                  draggable={!venter}
+                  onDragStart={() => setTraek(i)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (traek !== null) flyt(traek, i);
+                    setTraek(null);
+                  }}
+                  onDragEnd={() => setTraek(null)}
+                  className={`flex cursor-grab items-center gap-2 px-3 py-1.5 active:cursor-grabbing ${traek === i ? "opacity-40" : ""}`}
+                >
+                  <span className="w-6 text-right text-sm font-bold tabular-nums text-red-700">
+                    {i + 1}.
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm text-slate-950">
+                    <span className="font-semibold">{navn}</span>{" "}
+                    <span
+                      className={`ml-1 inline-block rounded px-1 text-[10px] font-bold leading-[14px] text-white ${ude ? "bg-slate-700" : "bg-red-700"}`}
+                    >
+                      {ude ? "U" : "H"}
+                    </span>{" "}
+                    <span className="text-xs text-slate-500">
+                      {ude ? "ude" : "hjemme"}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className={KNAP}
+                    disabled={i === 0 || venter}
+                    onClick={() => flyt(i, i - 1)}
+                    aria-label={`Flyt ${navn} ${ude ? "ude" : "hjemme"} op`}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className={KNAP}
+                    disabled={i === prio.length - 1 || venter}
+                    onClick={() => flyt(i, i + 1)}
+                    aria-label={`Flyt ${navn} ${ude ? "ude" : "hjemme"} ned`}
+                  >
+                    ↓
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
 
-      <form onSubmit={tilfoej} className="mt-4 flex gap-2">
-        <label htmlFor="nythold" className="sr-only">
-          Nyt hold
-        </label>
-        <input
-          id="nythold"
-          value={nyt}
-          maxLength={40}
-          onChange={(e) => setNyt(e.target.value)}
-          placeholder="Nyt hold, fx U19 Piger"
-          className={`${FELT} flex-1`}
-        />
-        <button type="submit" className={KNAP} disabled={venter}>
-          Opret hold nederst
-        </button>
-      </form>
+        <section aria-label="Hold">
+          <div
+            className="hidden gap-3 px-3 pb-1 text-xs font-semibold text-slate-500 md:grid md:grid-cols-[10rem_minmax(0,1fr)_7rem_4.5rem] md:items-center"
+            aria-hidden="true"
+          >
+            <span>Hold</span>
+            <span>Ansvarlige</span>
+            <span
+              className="text-center"
+              title="Kampe fra DBUs hjemmeside og Banebooking vises automatisk i kalenderen"
+            >
+              Vis kampe automatisk
+            </span>
+            <span />
+          </div>
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+            {hold.map((h, i) => (
+              <li
+                key={h.navn}
+                className="flex flex-wrap items-center gap-3 px-3 py-2 md:grid md:grid-cols-[10rem_minmax(0,1fr)_7rem_4.5rem] md:items-center"
+              >
+                <span className="w-40 text-sm font-semibold text-slate-950 md:w-auto">
+                  {h.navn}
+                </span>
+                {gemte.includes(h.navn) ? (
+                  <AnsvarligeChips
+                    ansvarlige={ansvarlige.filter(
+                      (a) => !a.alleHold && a.hold.includes(h.navn),
+                    )}
+                    alleHold={ansvarlige.filter((a) => a.alleHold)}
+                    vaelg={(a) =>
+                      setAaben({ hold: a.alleHold ? ALLE : h.navn, a })
+                    }
+                    ny={() => setAaben({ hold: h.navn, a: null })}
+                  />
+                ) : (
+                  <span className="min-w-0 flex-1 text-xs text-slate-500">
+                    Gem holdet først
+                  </span>
+                )}
+                <label
+                  className="flex items-center gap-1.5 text-sm text-slate-700 md:justify-center"
+                  title="Kampe fra DBUs hjemmeside og Banebooking vises automatisk i kalenderen"
+                >
+                  <input
+                    type="checkbox"
+                    checked={h.visKampe}
+                    disabled={venter}
+                    onChange={(e) =>
+                      opdater(
+                        hold.map((x, j) =>
+                          j === i ? { ...x, visKampe: e.target.checked } : x,
+                        ),
+                      )
+                    }
+                    className="h-4 w-4 accent-red-700"
+                  />
+                  <span className="md:sr-only">Vis kampe automatisk</span>
+                </label>
+                <span className="flex gap-1.5">
+                  <button
+                    type="button"
+                    className={KNAP}
+                    disabled={hold.length === 1 || venter}
+                    onClick={() =>
+                      opdater(
+                        hold.filter((_, j) => j !== i),
+                        prio.filter(
+                          (k) => k !== h.navn && k !== udeNoegle(h.navn),
+                        ),
+                      )
+                    }
+                  >
+                    Slet
+                  </button>
+                </span>
+                {aaben?.hold === h.navn && (
+                  <div className="basis-full md:col-span-full">
+                    <AnsvarligForm
+                      key={aaben.a?.id ?? "ny"}
+                      start={aaben.a ?? { hold: [h.navn] }}
+                      hold={gemte}
+                      alle={ansvarlige}
+                      luk={() => setAaben(null)}
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <form onSubmit={tilfoej} className="mt-4 flex gap-2">
+            <label htmlFor="nythold" className="sr-only">
+              Nyt hold
+            </label>
+            <input
+              id="nythold"
+              value={nyt}
+              maxLength={40}
+              onChange={(e) => setNyt(e.target.value)}
+              placeholder="Nyt hold, fx U19 Piger"
+              className={`${FELT} flex-1`}
+            />
+            <button type="submit" className={KNAP} disabled={venter}>
+              Opret hold
+            </button>
+          </form>
+        </section>
+      </div>
 
       {(virkning.mister.length > 0 || virkning.faar.length > 0) && (
         <div
@@ -321,7 +384,7 @@ export default function HoldListe({
           disabled={!aendret || venter}
           onClick={() =>
             gem(async () => {
-              const s = await gemVeoHold(hold);
+              const s = await gemVeoHold({ hold, prioritet: prio });
               setBesked(
                 s.ok
                   ? { ok: true, tekst: "Gemt." }
@@ -339,6 +402,7 @@ export default function HoldListe({
             className={KNAP}
             onClick={() => {
               setHold(start);
+              setPrio(startPrio);
               setBesked(null);
             }}
           >
@@ -355,10 +419,10 @@ export default function HoldListe({
         )}
       </div>
       <p className="mt-4 text-xs leading-5 text-slate-500">
-        Sletter du et hold, bliver dets bookinger stående, men de kommer bagerst
-        i køen. Ændringer gælder med det samme, også for bookinger, der allerede
-        er lavet. Mister eller får en booking et kamera, får bestilleren en
-        mail.
+        Et nyt hold kommer nederst i prioriteringen, både hjemme og ude. Sletter
+        du et hold, bliver dets bookinger stående, men de kommer bagerst i køen.
+        Ændringer gælder med det samme, også for bookinger, der allerede er
+        lavet. Mister eller får en booking et kamera, får bestilleren en mail.
       </p>
     </div>
   );
