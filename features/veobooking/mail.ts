@@ -81,7 +81,7 @@ ${i.linjer.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5"
 export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | null): Promise<void> {
   if (!b.email) return;
   const { html, tekst } = byg(`Hej ${b.navn || b.hold}`, i);
-  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil });
+  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo" });
   if (!r.ok) console.error(`VEO-mail til booking ${b.id} kunne ikke sendes: ${r.grund}`);
 }
 
@@ -94,7 +94,7 @@ export async function mailVeoAnsvarlige(hold: string | null, i: Indhold, svarTil
   const { html, tekst } = byg(hold ? `Hej ansvarlige for ${hold}` : "Hej", i);
   await Promise.allSettled(
     til.map(async (t) => {
-      const r = await sendMail({ til: t, emne: i.emne, html, tekst, fraNavn: FRA, svarTil });
+      const r = await sendMail({ til: t, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo" });
       if (!r.ok) console.error(`VEO-mail om konflikt kunne ikke sendes: ${r.grund}`);
     }),
   );

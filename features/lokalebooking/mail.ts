@@ -33,6 +33,9 @@ export type Mail = {
   // Administration. Adressen er den samme: hos One.com skal den høre til den
   // postkasse, der logges ind på.
   fraNavn?: string;
+  // "veo": sendes fra VEO-bookingens egen konto (veo.booking@), når den er sat
+  // op i Vercel (VEO_SMTP_USER og VEO_SMTP_PASS). Ellers fra booking@ som før.
+  konto?: "veo";
 };
 
 // Afsenderen er den samme, uanset hvem der transporterer mailen. MAIL_FROM er

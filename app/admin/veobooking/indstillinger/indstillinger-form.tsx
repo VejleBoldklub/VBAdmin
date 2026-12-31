@@ -205,9 +205,9 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
       </form>
 
       <div className={KORT}>
-        <p className={MAERKAT}>Kampe fra DBU</p>
+        <p className={MAERKAT}>Kampe fra DBU og Banebooking</p>
         <p className="mt-1 text-sm text-slate-700">
-          Hentes hver nat fra dbujylland.dk. Sidst hentet: {tid(start.kampeHentet)}.
+          Hentes hver nat fra DBUs hjemmeside og klubbens Banebooking. Sidst hentet: {tid(start.kampeHentet)}.
         </p>
         {start.kampeStatus && <p className={HJAELP}>{start.kampeStatus}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-3">
