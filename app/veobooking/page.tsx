@@ -80,6 +80,7 @@ export default async function VeoBookingPage() {
           bookinger={bookinger}
           iDag={iDag}
           hold={hold.alle}
+          rang={hold.rang}
           bookbare={hold.bookbare}
           fristDage={ind.fristDage}
           kameraTid={ind.kameraTid}

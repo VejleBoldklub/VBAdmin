@@ -324,12 +324,12 @@ export async function gemVeoBooking(
   if (rettelse && !/^[0-9a-f-]{36}$/i.test(id))
     return { ok: false, fejl: GENERISK };
 
-  const [{ alle: alleHold, bookbare }, fristDage] = await Promise.all([
+  const [{ alle, rang: alleHold, bookbare }, fristDage] = await Promise.all([
     hentHold(),
     hentFristDage(),
   ]);
   // En rettelse må beholde et hold, som ikke længere kan booke.
-  const r = kontroller(indtastning, !rettelse, rettelse ? alleHold : bookbare);
+  const r = kontroller(indtastning, !rettelse, rettelse ? alle : bookbare);
   if (typeof r === "string") return { ok: false, fejl: r };
 
   const stop = await spaerret();
@@ -410,7 +410,7 @@ export async function sletVeoBooking(id: unknown): Promise<Svar> {
   const stop = await spaerret();
   if (stop) return stop;
 
-  const [{ alle: alleHold }, fristDage, gammel] = await Promise.all([
+  const [{ rang: alleHold }, fristDage, gammel] = await Promise.all([
     hentHold(),
     hentFristDage(),
     hentGammel(id),
@@ -445,7 +445,7 @@ export async function fortrydVeoSletning(id: unknown): Promise<Svar> {
   const stop = await spaerret();
   if (stop) return stop;
 
-  const [{ alle: alleHold }, fristDage, gammel] = await Promise.all([
+  const [{ rang: alleHold }, fristDage, gammel] = await Promise.all([
     hentHold(),
     hentFristDage(),
     hentGammel(id),

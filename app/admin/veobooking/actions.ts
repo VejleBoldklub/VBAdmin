@@ -17,7 +17,7 @@ export type GemSvar = { ok: true } | { ok: false; fejl: string };
 
 const MAKS_HOLD = 40;
 
-type HoldInd = { navn: string; visKampe: boolean };
+type HoldInd = { navn: string; visKampe: boolean; udeTaeller: boolean };
 
 export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
@@ -29,6 +29,7 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
     return {
       navn: typeof x.navn === "string" ? x.navn.trim().replace(/\s+/g, " ") : "",
       visKampe: x.visKampe === true,
+      udeTaeller: x.udeTaeller !== false,
     };
   });
   if (hold.length === 0) return { ok: false, fejl: "Der skal være mindst ét hold." };
@@ -44,7 +45,7 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   const { error: fejlGem } = await supabaseAdmin
     .from("veo_hold")
     .upsert(
-      hold.map((h, i) => ({ navn: h.navn, raekkefoelge: i + 1, vis_kampe: h.visKampe })),
+      hold.map((h, i) => ({ navn: h.navn, raekkefoelge: i + 1, vis_kampe: h.visKampe, ude_taeller: h.udeTaeller })),
       { onConflict: "navn" }
     );
   if (fejlGem) {

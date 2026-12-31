@@ -212,9 +212,18 @@ function optagetAf<T extends Tid>(b: Tid, liste: T[]): T[] | null {
   return fuld.size ? [...fuld] : null;
 }
 
-function holdRang(h: string, hold: readonly string[]): number {
+// Fortrinslisten er holdene i rækkefølge. Tæller et holds udekampe ikke med
+// (Admin > Hold), står holdet også bagerst som "ude:<hold>": så kommer dets
+// udekampe efter alle andres kampe med fortrinsret, i holdenes rækkefølge.
+export function holdRang(h: string, hold: readonly string[], ude = false): number {
+  const iUde = ude ? hold.indexOf(`ude:${h}`) : -1;
+  if (iUde !== -1) return iUde;
   const i = hold.indexOf(h);
   return i === -1 ? hold.length : i;
+}
+
+export function rangListe(hold: readonly { navn: string; udeTaeller: boolean }[]): string[] {
+  return [...hold.map((h) => h.navn), ...hold.filter((h) => !h.udeTaeller).map((h) => `ude:${h.navn}`)];
 }
 
 // Standard for fristen, hvis den ikke kan læses fra databasen.
@@ -257,7 +266,10 @@ function foerst(
   const fb = harFortrinsret(b, fristDage);
   if (fa !== fb) return fa ? -1 : 1;
   if (!fa) return tidsorden(a, b);
-  return holdRang(a.hold, hold) - holdRang(b.hold, hold) || tidsorden(a, b);
+  return (
+    holdRang(a.hold, hold, a.sted === "ude") - holdRang(b.hold, hold, b.sted === "ude") ||
+    tidsorden(a, b)
+  );
 }
 
 export type Plads =

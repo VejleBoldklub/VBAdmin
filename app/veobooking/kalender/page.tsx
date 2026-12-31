@@ -38,7 +38,7 @@ export default async function VeoKalenderPage() {
         <p className="mb-5 mt-1.5 text-sm leading-6 text-slate-600">
           Kampe, som klubbens hold har booket et af de to VEO-kameraer til.
         </p>
-        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold.alle} bookbare={hold.bookbare} fristDage={fristDage} kunLaes kunneIkkeLaese={!r.ok} />
+        <VeoSide bookinger={r.ok ? r.bookinger : []} iDag={iDag} hold={hold.alle} rang={hold.rang} bookbare={hold.bookbare} fristDage={fristDage} kunLaes kunneIkkeLaese={!r.ok} />
       </div>
     </main>
   );

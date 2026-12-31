@@ -4,6 +4,7 @@ import {
   STANDARD_FRIST_DAGE,
   STANDARD_HOLD,
   STANDARD_KAMERATID,
+  rangListe,
   type KameraTid,
   type KalenderKamp,
   type Sted,
@@ -355,7 +356,8 @@ export async function hentManuelleKampe(fra: string): Promise<ManuelKamp[]> {
   }));
 }
 
-export type HoldRaekke = { navn: string; visKampe: boolean };
+// udeTaeller: holdets udekampe har samme fortrinsret som hjemmekampene.
+export type HoldRaekke = { navn: string; visKampe: boolean; udeTaeller: boolean };
 
 // Holdene i fortrinsrækkefølge, som de er sat i Admin, og om deres kampe fra
 // DBU vises i kalenderen. Kan
@@ -363,21 +365,22 @@ export type HoldRaekke = { navn: string; visKampe: boolean };
 // bookingsiden stadig virker.
 export async function hentHoldListe(): Promise<HoldRaekke[]> {
   const standard = () =>
-    STANDARD_HOLD.map((navn) => ({ navn, visKampe: false }));
+    STANDARD_HOLD.map((navn) => ({ navn, visKampe: false, udeTaeller: true }));
   try {
     const { data, error } = await supabaseAdmin
       .from("veo_hold")
-      .select("navn,vis_kampe")
+      .select("navn,vis_kampe,ude_taeller")
       .order("raekkefoelge");
     if (error) {
       console.error(`Kunne ikke hente VEO-hold: ${error.message}`);
       return standard();
     }
     const l = (
-      (data ?? []) as { navn: string; vis_kampe: boolean | null }[]
+      (data ?? []) as { navn: string; vis_kampe: boolean | null; ude_taeller: boolean | null }[]
     ).map((r) => ({
       navn: r.navn,
       visKampe: r.vis_kampe === true,
+      udeTaeller: r.ude_taeller !== false,
     }));
     return l.length ? l : standard();
   } catch (e) {
@@ -393,10 +396,13 @@ export async function hentHold(): Promise<{
   alle: string[];
   bookbare: string[];
   visKampe: string[];
+  rang: string[];
 }> {
   const l = await hentHoldListe();
   return {
     alle: l.map((h) => h.navn),
+    // Fortrinslisten til køen: se holdRang i koe.ts.
+    rang: rangListe(l),
     // Alle hold på listen kan booke. Feltet er bevaret, så siderne ikke skal ændres.
     bookbare: l.map((h) => h.navn),
     visKampe: l.filter((h) => h.visKampe).map((h) => h.navn),

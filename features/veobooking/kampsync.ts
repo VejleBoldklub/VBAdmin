@@ -54,7 +54,7 @@ export async function synkroniserKampe(tvungen = false): Promise<SyncResultat> {
 
   const iDag = danskTid(new Date()).dato;
   const til = plusDage(iDag, DAGE_FREM);
-  const { alle: hold } = await hentHold();
+  const { alle: hold, rang } = await hentHold();
 
   let kampe: VeoKamp[];
   try {
@@ -106,10 +106,10 @@ export async function synkroniserKampe(tvungen = false): Promise<SyncResultat> {
     await supabaseAdmin.from("veo_kampe").update({ forsvundet: nu }).in("id", vaek.map((g) => g.id));
   }
 
-  const flytninger = await flytBookinger(flyttet, gamle, hold, ind.fristDage, ind.svarTil, "DBU");
+  const flytninger = await flytBookinger(flyttet, gamle, rang, ind.fristDage, ind.svarTil, "DBU");
   const aflyste = await meldForsvundne(vaek, ind.svarTil, "DBU");
   const { samlet, usikre } = await samlDubletter(kampe, iDag);
-  const bane = await synkBanebooking(kampe, iDag, hold, ind.fristDage, ind.svarTil, ind.kampeStatus, ind.banebookingSide);
+  const bane = await synkBanebooking(kampe, iDag, hold, rang, ind.fristDage, ind.svarTil, ind.kampeStatus, ind.banebookingSide);
 
   const dubletTekst =
     (samlet ? ` ${samlet} ${samlet === 1 ? "kamp" : "kampe"} skrevet ind i Admin er lagt sammen med DBU's.` : "") +
@@ -399,6 +399,7 @@ async function synkBanebooking(
   dbu: VeoKamp[],
   iDag: string,
   hold: readonly string[],
+  rang: readonly string[],
   fristDage: number,
   svarTil: string | null,
   forrigeStatus: string | null,
@@ -525,7 +526,7 @@ async function synkBanebooking(
   if (vaek.length)
     await supabaseAdmin.from("veo_kampe").update({ forsvundet: nu }).in("id", vaek.map((g) => g.id));
 
-  const flytninger = await flytBookinger(flyttet, gamle, hold, fristDage, svarTil, "banebooking");
+  const flytninger = await flytBookinger(flyttet, gamle, rang, fristDage, svarTil, "banebooking");
   const aflyste = await meldForsvundne(vaek, svarTil, "banebooking");
   const aabne = nye.filter((b) => usikker.has(b.id) && gamle.get(b.id)?.mulig_dublet !== `nej:${usikker.get(b.id)!.id}`).length;
   return (

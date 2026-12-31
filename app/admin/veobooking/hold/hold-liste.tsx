@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { pladser, rangListe, visKl, type VeoBooking } from "@/features/veobooking/koe";
 import type { HoldRaekke } from "@/features/veobooking/data";
 import type { Ansvarlig } from "@/features/veobooking/traener";
 import { gemVeoHold } from "../actions";
@@ -11,7 +12,43 @@ const KNAP =
 const FELT =
   "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-950 shadow-sm focus:border-red-700 focus:outline-none focus:ring-1 focus:ring-red-700";
 
-export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; ansvarlige: Ansvarlig[] }) {
+// Hvem der får eller mister et kamera, hvis listen gemmes: kommende bookinger
+// regnet ud med den gemte og den nye fortrinsliste.
+function skift(bookinger: VeoBooking[], foer: HoldRaekke[], efter: HoldRaekke[], fristDage: number) {
+  const r0 = rangListe(foer);
+  const r1 = rangListe(efter);
+  const mister: VeoBooking[] = [];
+  const faar: VeoBooking[] = [];
+  const dage = new Map<string, VeoBooking[]>();
+  for (const b of bookinger) dage.set(b.dato, [...(dage.get(b.dato) ?? []), b]);
+  for (const dag of dage.values()) {
+    const p0 = pladser(dag, r0, fristDage);
+    const p1 = pladser(dag, r1, fristDage);
+    for (const b of dag) {
+      const v0 = p0.get(b.id)!.venteliste;
+      const v1 = p1.get(b.id)!.venteliste;
+      if (!v0 && v1) mister.push(b);
+      if (v0 && !v1) faar.push(b);
+    }
+  }
+  return { mister, faar };
+}
+
+const KORT = new Intl.DateTimeFormat("da-DK", { day: "numeric", month: "short", timeZone: "UTC" });
+const hvad = (b: VeoBooking) =>
+  `${b.hold} (${b.sted === "ude" ? "U" : "H"}) ${KORT.format(new Date(`${b.dato}T00:00:00Z`))} kl. ${visKl(b.start)}`;
+
+export default function HoldListe({
+  start,
+  ansvarlige,
+  bookinger = [],
+  fristDage = 4,
+}: {
+  start: HoldRaekke[];
+  ansvarlige: Ansvarlig[];
+  bookinger?: VeoBooking[];
+  fristDage?: number;
+}) {
   // Åben formular for en ansvarlig: under hvilket hold, og hvem (eller ny).
   const [aaben, setAaben] = useState<{ hold: string; a: Ansvarlig | null } | null>(null);
   const gemte = start.map((h) => h.navn);
@@ -21,6 +58,10 @@ export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; 
   const [venter, gem] = useTransition();
 
   const aendret = JSON.stringify(hold) !== JSON.stringify(start);
+  const virkning = useMemo(
+    () => (aendret ? skift(bookinger, start, hold, fristDage) : { mister: [], faar: [] }),
+    [aendret, bookinger, start, hold, fristDage],
+  );
 
   const opdater = (n: HoldRaekke[]) => {
     setHold(n);
@@ -39,7 +80,7 @@ export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; 
     if (!navn) return;
     if (hold.some((h) => h.navn.toLowerCase() === navn.toLowerCase()))
       return setBesked({ ok: false, tekst: `${navn} står allerede på listen.` });
-    opdater([...hold, { navn, visKampe: false }]);
+    opdater([...hold, { navn, visKampe: false, udeTaeller: true }]);
     setNyt("");
   };
 
@@ -70,6 +111,16 @@ export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; 
                 className="h-4 w-4 accent-red-700"
               />
               Hent kampe fra DBUs hjemmeside og Banebooking
+            </label>
+            <label className="flex items-center gap-1.5 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={h.udeTaeller}
+                disabled={venter}
+                onChange={(e) => opdater(hold.map((x, j) => (j === i ? { ...x, udeTaeller: e.target.checked } : x)))}
+                className="h-4 w-4 accent-red-700"
+              />
+              Udekampe tæller med
             </label>
             <button type="button" className={KNAP} disabled={i === 0 || venter} onClick={() => flyt(i, -1)} aria-label={`Flyt ${h.navn} op`}>
               ↑
@@ -123,6 +174,14 @@ export default function HoldListe({ start, ansvarlige }: { start: HoldRaekke[]; 
         </button>
       </form>
 
+      {(virkning.mister.length > 0 || virkning.faar.length > 0) && (
+        <div role="status" className="mt-5 max-w-2xl rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="font-semibold">Gemmer du, ændres kameraerne for bookinger, der allerede er lavet:</p>
+          {virkning.mister.length > 0 && <p>Mister kameraet og kommer på venteliste: {virkning.mister.map(hvad).join(", ")}.</p>}
+          {virkning.faar.length > 0 && <p>Får et kamera: {virkning.faar.map(hvad).join(", ")}.</p>}
+          <p className="mt-1 text-xs">Der sendes ingen mails. Sig det selv til holdene, hvis det er nødvendigt.</p>
+        </div>
+      )}
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button
           type="button"
