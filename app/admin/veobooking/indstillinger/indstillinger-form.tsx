@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { Indstillinger } from "@/features/veobooking/data";
+import type { Indstillinger, KampOverblik } from "@/features/veobooking/data";
 import { gemVeoIndstillinger, hentVeoKampeNu } from "../actions";
 
 const FELT =
@@ -32,7 +32,7 @@ function Status({ b }: { b: Besked }) {
   );
 }
 
-export default function IndstillingerForm({ start }: { start: Indstillinger }) {
+export default function IndstillingerForm({ start, overblik }: { start: Indstillinger; overblik: KampOverblik | null }) {
   const [frist, setFrist] = useState(String(start.fristDage));
   const [svarTil, setSvarTil] = useState(start.svarTil ?? "");
   const [link, setLink] = useState(start.kalenderLink ?? "");
@@ -233,7 +233,21 @@ export default function IndstillingerForm({ start }: { start: Indstillinger }) {
         <p className="mt-1 text-sm text-slate-700">
           Hentes hver nat fra DBUs hjemmeside og klubbens Banebooking. Sidst hentet: {tid(start.kampeHentet)}.
         </p>
-        {start.kampeStatus && <p className={HJAELP}>{start.kampeStatus}</p>}
+        {overblik && (
+          <p className="mt-2 text-sm text-slate-700">
+            Kommende kampe: <strong>{overblik.i_alt}</strong> ({overblik.dbu} fra DBU, {overblik.banebooking} fra Banebooking
+            {overblik.manuelle ? `, ${overblik.manuelle} skrevet ind i Admin` : ""}). <strong>{overblik.vises}</strong> står i
+            kalenderen.
+            {overblik.skjulteHold.length > 0 && (
+              <>
+                {" "}
+                {overblik.i_alt - overblik.vises} er for hold uden fluebenet &quot;Vis kampe i kalender&quot; under Hold:{" "}
+                {overblik.skjulteHold.map((h) => `${h.hold} (${h.antal})`).join(", ")}.
+              </>
+            )}
+          </p>
+        )}
+        {start.kampeStatus && <p className={HJAELP}>Sidste hentning: {start.kampeStatus}</p>}
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"

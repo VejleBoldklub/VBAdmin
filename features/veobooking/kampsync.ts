@@ -530,7 +530,7 @@ async function synkBanebooking(
   const aabne = nye.filter((b) => usikker.has(b.id) && gamle.get(b.id)?.mulig_dublet !== `nej:${usikker.get(b.id)!.id}`).length;
   return (
     `Banebooking: ${nye.length} ${nye.length === 1 ? "kamp" : "kampe"} hentet` +
-    (dublet.size ? `, ${dublet.size} stod også hos DBU` : "") +
+    (dublet.size ? ` og ${dublet.size} sprunget over, fordi DBU har dem i forvejen` : "") +
     (samlet ? ` (${samlet} lagt sammen)` : "") +
     (flytninger ? `, ${flytninger} ${flytninger === 1 ? "booking" : "bookinger"} flyttet med` : "") +
     (aflyste ? `, ${aflyste} ${aflyste === 1 ? "booking" : "bookinger"} til en kamp, der er væk` : "") +
