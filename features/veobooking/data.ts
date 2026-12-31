@@ -415,3 +415,48 @@ export async function veoVejledningPubliceret(): Promise<boolean> {
     .maybeSingle();
   return (data as { publiceret: boolean } | null)?.publiceret === true;
 }
+
+// Overblik til Admin > Indstillinger: hvor mange kommende kampe der er, hvor de
+// kommer fra, og hvorfor nogle ikke står i kalenderen.
+export type KampOverblik = {
+  i_alt: number;
+  dbu: number;
+  banebooking: number;
+  manuelle: number;
+  vises: number;
+  skjulteHold: { hold: string; antal: number }[];
+};
+
+export async function hentKampOverblik(fra: string): Promise<KampOverblik | null> {
+  const [{ data: kampe, error }, { data: hold }] = await Promise.all([
+    supabaseAdmin
+      .from("veo_kampe")
+      .select("hold,kilde,manuel,vis_altid")
+      .is("forsvundet", null)
+      .not("kl", "is", null)
+      .gte("dato", fra)
+      .limit(2000),
+    supabaseAdmin.from("veo_hold").select("navn,vis_kampe"),
+  ]);
+  if (error) {
+    console.error(`Kunne ikke lave overblik over VEO-kampe: ${error.message}`);
+    return null;
+  }
+  const vis = new Set(((hold ?? []) as { navn: string; vis_kampe: boolean }[]).filter((h) => h.vis_kampe).map((h) => h.navn));
+  type R = { hold: string; kilde: string | null; manuel: boolean | null; vis_altid: boolean | null };
+  const rk = (kampe ?? []) as R[];
+  const skjult = new Map<string, number>();
+  let vises = 0;
+  for (const k of rk) {
+    if (k.manuel || k.vis_altid || vis.has(k.hold)) vises++;
+    else skjult.set(k.hold, (skjult.get(k.hold) ?? 0) + 1);
+  }
+  return {
+    i_alt: rk.length,
+    dbu: rk.filter((k) => !k.manuel && k.kilde !== "banebooking").length,
+    banebooking: rk.filter((k) => k.kilde === "banebooking").length,
+    manuelle: rk.filter((k) => k.manuel).length,
+    vises,
+    skjulteHold: [...skjult].map(([h, antal]) => ({ hold: h, antal })).sort((a, b) => b.antal - a.antal),
+  };
+}

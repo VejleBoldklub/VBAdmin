@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { AdminPageShell } from "@/components/admin-page-shell";
-import { hentIndstillinger } from "@/features/veobooking/data";
+import { danskTid } from "@/features/lokalebooking/regler";
+import { hentIndstillinger, hentKampOverblik } from "@/features/veobooking/data";
 import VeoFaner from "../faner";
 import IndstillingerForm from "./indstillinger-form";
 
@@ -11,14 +12,14 @@ import IndstillingerForm from "./indstillinger-form";
 export const dynamic = "force-dynamic";
 
 export default async function VeoIndstillingerAdmin() {
-  const ind = await hentIndstillinger();
+  const [ind, overblik] = await Promise.all([hentIndstillinger(), hentKampOverblik(danskTid(new Date()).dato)]);
 
   return (
     <AdminPageShell eyebrow="VEO-booking" title="Indstillinger">
       <Image src="/veo-logo.png" alt="VEO" width={800} height={260} className="mt-4 h-8 w-auto" />
       <VeoFaner aktiv="indstillinger" />
       <div className="mt-6">
-        <IndstillingerForm start={ind} />
+        <IndstillingerForm start={ind} overblik={overblik} />
       </div>
     </AdminPageShell>
   );
