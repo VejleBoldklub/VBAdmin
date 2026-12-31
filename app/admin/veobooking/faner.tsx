@@ -12,7 +12,7 @@ export default async function VeoFaner({
       href={href}
       prefetch={false}
       aria-current={er ? "page" : undefined}
-      className={`rounded-lg px-3.5 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 ${
+      className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm sm:px-3.5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 ${
         er
           ? "bg-red-700 text-white"
           : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -40,7 +40,22 @@ export default async function VeoFaner({
           , når VEO er officielt i gang.
         </p>
       )}
-      <nav className="mt-4 flex flex-wrap gap-2" aria-label="VEO-booking">
+      {/* Fanerne bliver stående øverst, når man scroller, og undersiderne har
+          et link tilbage til VEO, så man ikke kun kan komme til hovedmenuen
+          (Kim 31.12.2026). */}
+      <nav
+        className="sticky top-0 z-20 -mx-2 mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2 bg-slate-50/95 px-2 py-2 backdrop-blur"
+        aria-label="VEO-booking"
+      >
+        {aktiv !== "kalender" && (
+          <Link
+            href="/admin/veobooking"
+            prefetch={false}
+            className="mr-1 shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-sm font-semibold text-red-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
+          >
+            ← <span className="hidden sm:inline">Tilbage til </span>VEO
+          </Link>
+        )}
         {fane("/admin/veobooking", "Kalender", aktiv === "kalender")}
         {fane("/admin/veobooking/hold", "Hold", aktiv === "hold")}
         {fane(
