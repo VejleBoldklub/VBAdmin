@@ -81,16 +81,26 @@ ${i.linjer.map((l) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5"
 export async function sendVeoMail(b: VeoBooking, i: Indhold, svarTil: string | null): Promise<void> {
   if (!b.email) return;
   const { html, tekst } = byg(`Hej ${b.navn || b.hold}`, i);
-  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo" });
+  // VEO-adressen (svaradressen, veo.booking@) får en kopi af alle VEO-mails
+  // (Kim 31.12.2026), så den VEO-ansvarlige kan følge med. Ikke koden til login.
+  const cc = svarTil && svarTil.toLowerCase() !== b.email.toLowerCase() ? svarTil : null;
+  const r = await sendMail({ til: b.email, emne: i.emne, html, tekst, fraNavn: FRA, svarTil, konto: "veo", cc });
   if (!r.ok) console.error(`VEO-mail til booking ${b.id} kunne ikke sendes: ${r.grund}`);
 }
 
 // Konflikter og fejl, som en person skal se på: til VEO-adressen (svaradressen
 // fra Indstillinger, veo.booking@) og holdets ansvarlige. Uden hold kun til
 // VEO-adressen.
-export async function mailVeoAnsvarlige(hold: string | null, i: Indhold, svarTil: string | null): Promise<void> {
+export async function mailVeoAnsvarlige(
+  hold: string | null,
+  i: Indhold,
+  svarTil: string | null,
+  // Sand, når VEO-adressen allerede har mailen som kopi af bestillerens.
+  udenVeoAdresse = false,
+): Promise<void> {
   const ansvarlige = hold ? (await hentAnsvarlige()).filter((a) => a.hold.includes(hold)).map((a) => a.email) : [];
-  const til = [...new Set([...(svarTil ? [svarTil.toLowerCase()] : []), ...ansvarlige.map((e) => e.toLowerCase())])];
+  const veo = svarTil && !udenVeoAdresse ? [svarTil.toLowerCase()] : [];
+  const til = [...new Set([...veo, ...ansvarlige.map((e) => e.toLowerCase())])];
   const { html, tekst } = byg(hold ? `Hej ansvarlige for ${hold}` : "Hej", i);
   await Promise.allSettled(
     til.map(async (t) => {

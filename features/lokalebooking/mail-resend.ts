@@ -43,6 +43,7 @@ export async function sendViaResend(mail: Mail, afsender: string): Promise<MailR
       html: mail.html,
       text: mail.tekst,
       ...(mail.svarTil ? { replyTo: mail.svarTil } : {}),
+      ...(mail.cc ? { cc: [mail.cc] } : {}),
     });
 
     if (error) {

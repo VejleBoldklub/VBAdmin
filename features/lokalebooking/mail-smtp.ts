@@ -98,6 +98,7 @@ export async function sendViaSmtp(mail: Mail, afsender: string): Promise<MailRes
       html: mail.html,
       text: mail.tekst,
       ...(mail.svarTil ? { replyTo: mail.svarTil } : {}),
+      ...(mail.cc ? { cc: mail.cc } : {}),
     });
 
     // En SMTP-server kan tage imod mailen til nogle modtagere og afvise den til
