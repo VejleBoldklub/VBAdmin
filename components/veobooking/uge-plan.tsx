@@ -231,29 +231,17 @@ function HU({ ude }: { ude: boolean }) {
 }
 
 function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
-  // Lille: kalenderens blokke. Hold og tid på én linje hver, modstander og status
-  // brydes over flere linjer, så de kan læses. Resten står i blokkens titel.
+  // Lille: kalenderens blokke. Hold, tid med H/U og modstander. Status vises
+  // kun med farven (Kim 31.12.2026); i ord står den i titlen, for skærmlæsere
+  // og når kampen åbnes. Modstanderen står sidst, så den er den, der skæres.
   if (lille)
     return (
       <>
-        <span className="block font-bold leading-tight">
-          {p.hold} <HU ude={p.ude} />
+        <span className="block font-bold leading-tight">{p.hold}</span>
+        <span className="block whitespace-nowrap tabular-nums leading-tight">
+          {p.kampKl} <HU ude={p.ude} />
         </span>
-        <span className="block break-words leading-tight">{p.modstander}</span>
-        <span className="block whitespace-nowrap tabular-nums opacity-80">{p.kampKl}</span>
-        <span
-          className={`block leading-tight font-semibold ${p.status === "kamera" ? "text-green-800" : p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-blue-700" : ""}`}
-        >
-          {p.status === "kamera"
-            ? "Booket"
-            : p.status === "ubooket"
-              ? p.udenPlads
-                ? "Mangler svar · intet kamera ledigt"
-                : "Mangler svar"
-              : p.status === "fravalgt"
-                ? "Bruger ikke VEO"
-                : `Venteliste ${p.nr}`}
-        </span>
+        <span className="block break-words leading-tight opacity-80">{p.modstander}</span>
       </>
     );
   return (
@@ -365,7 +353,7 @@ export default function UgePlan({
         aria-label={p.titel}
         onClick={p.tryk}
         style={stil}
-        className={`${klasse} cursor-pointer text-left hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-1`}
+        className={`${klasse} flex cursor-pointer flex-col items-stretch justify-start text-left hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-1`}
       >
         <span className="block text-[11px]! leading-[14px]!">
           <Indhold p={p} lille={lille} />
