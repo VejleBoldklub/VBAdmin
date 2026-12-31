@@ -167,7 +167,7 @@ export default function TraenerLogin({ traener }: Props) {
       {besked && trin === "kode" && (
         <p className="mt-2 text-sm text-slate-700">
           Er din mail oprettet som ansvarlig for et hold, får du en kode om et øjeblik. Kommer den ikke, så tjek spam,
-          eller skriv til{" "}
+          eller skriv til Jan Neergaard på{" "}
           <a href="mailto:veo.booking@vejleboldklub.dk" className="font-semibold text-red-700 underline underline-offset-2">
             veo.booking@vejleboldklub.dk
           </a>{" "}

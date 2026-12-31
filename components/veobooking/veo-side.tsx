@@ -165,6 +165,33 @@ export default function VeoSide({
   const [venter, start] = useTransition();
   const formRef = useRef<HTMLElement>(null);
 
+  // Siden vises i en høj iframe på klubbens hjemmeside. Der kan siden ikke
+  // rulle sikkert, og "fixed" lander i bunden af iframen, uden for skærmen
+  // (Jan 31.12.2026: Book rullede til bunden af formularen). Så åbnes
+  // formularen, kampens valg og beskeder lige der, hvor man trykkede.
+  const rodRef = useRef<HTMLDivElement>(null);
+  const sidstTryk = useRef<{ y: number; t: number } | null>(null);
+  const [anker, setAnker] = useState<{ form: number | null; valgt: number | null; toast: number | null }>({
+    form: null,
+    valgt: null,
+    toast: null,
+  });
+  useEffect(() => {
+    const ned = (e: PointerEvent) => {
+      sidstTryk.current = { y: e.pageY, t: Date.now() };
+    };
+    document.addEventListener("pointerdown", ned, true);
+    return () => document.removeEventListener("pointerdown", ned, true);
+  }, []);
+  const ankerY = useCallback((): number | null => {
+    const iRamme = window.self !== window.top || window.innerWidth < 768;
+    const t = sidstTryk.current;
+    const rod = rodRef.current;
+    if (!iRamme || !t || !rod || Date.now() - t.t > 3000) return null;
+    const top = rod.getBoundingClientRect().top + window.scrollY;
+    return Math.max(0, t.y - top - 40);
+  }, []);
+
   // Navn, mobil og hold huskes i browseren. Klubbens hjemmeside fortæller ikke
   // iframen, hvem der er logget ind, så det er det nærmeste, vi kommer.
   useEffect(() => {
@@ -181,10 +208,12 @@ export default function VeoSide({
   }, [kunLaes, bookbare, lk]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- placeringen kræver sidens mål
+    setAnker((a) => ({ ...a, toast: toast ? ankerY() : null }));
     if (!toast) return;
     const t = setTimeout(() => setToast(null), toast.fortryd ? 15000 : 6000);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, ankerY]);
 
   const datoer = ugensDatoer(mandagForUge(uge)!);
   const naesteEfterUgen = kommende.find((d) => d > datoer[6]);
@@ -239,13 +268,22 @@ export default function VeoSide({
   const luk = () => {
     nulstil();
     setAaben(false);
+    setAnker((a) => ({ ...a, form: null }));
   };
 
   const aabn = () => {
     setAaben(true);
-    requestAnimationFrame(() =>
-      formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
-    );
+    const y = ankerY();
+    setAnker((a) => ({ ...a, form: y }));
+    if (y === null)
+      requestAnimationFrame(() =>
+        formRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      );
+  };
+
+  const vaelgKampen = (k: KalenderKamp | null) => {
+    setValgt(k);
+    setAnker((a) => ({ ...a, valgt: k ? ankerY() : null }));
   };
 
   // En kamp fra DBU fylder formularen ud. Med huskede kontaktoplysninger er
@@ -427,7 +465,15 @@ export default function VeoSide({
   const advarsel = status.startsWith("!");
 
   return (
-    <>
+    <div ref={rodRef} className="relative">
+      {(anker.form !== null && aaben) || (anker.valgt !== null && valgt) ? (
+        <button
+          type="button"
+          aria-label="Luk"
+          className="absolute inset-0 z-30 cursor-default bg-slate-900/20"
+          onClick={() => (aaben ? luk() : vaelgKampen(null))}
+        />
+      ) : null}
       {kunneIkkeLaese && (
         <p
           role="alert"
@@ -486,7 +532,10 @@ export default function VeoSide({
         {!kunLaes && aaben && (
           <section
             ref={formRef}
-            className="max-w-2xl scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+            style={anker.form !== null ? { top: anker.form } : undefined}
+            className={`max-w-2xl scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5 ${
+              anker.form !== null ? "absolute inset-x-0 z-40 mx-auto shadow-2xl" : ""
+            }`}
           >
             <h2 className="text-lg font-bold tracking-tight text-slate-950">
               {retId ? "Ret booking" : "Ny booking"}
@@ -823,7 +872,10 @@ export default function VeoSide({
             <div
               role="dialog"
               aria-label="Kamp"
-              className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm"
+              style={anker.valgt !== null ? { top: anker.valgt } : undefined}
+              className={`mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm ${
+                anker.valgt !== null ? "absolute inset-x-0 z-40 shadow-2xl" : ""
+              }`}
             >
               <span className="min-w-0 flex-1 text-slate-950">
                 <span className="font-semibold">{valgt.hold}</span> mod {valgt.modstander} ({valgt.sted}),{" "}
@@ -844,7 +896,7 @@ export default function VeoSide({
                 className={NAV}
                 onClick={() => {
                   const k = valgt;
-                  setValgt(null);
+                  vaelgKampen(null);
                   vaelgKamp(k);
                 }}
               >
@@ -856,14 +908,14 @@ export default function VeoSide({
                 className={NAV}
                 onClick={() => {
                   const k = valgt;
-                  setValgt(null);
+                  vaelgKampen(null);
                   if (k.fravalgt) fortrydFravalg(k);
                   else fravaelg(k);
                 }}
               >
                 {valgt.fravalgt ? "Fortryd, mangler svar" : "Skal ikke bruge VEO"}
               </button>
-              <button type="button" className={NAV} onClick={() => setValgt(null)}>
+              <button type="button" className={NAV} onClick={() => vaelgKampen(null)}>
                 Luk
               </button>
             </div>
@@ -887,7 +939,7 @@ export default function VeoSide({
               }
               kampe={kunLaes ? [] : alleKampe}
               kameraTid={kt}
-              vaelgKamp={kunLaes ? undefined : (k) => (kanRette(k.hold) ? setValgt(k) : ikkeMit(k.hold))}
+              vaelgKamp={kunLaes ? undefined : (k) => (kanRette(k.hold) ? vaelgKampen(k) : ikkeMit(k.hold))}
             />
           </div>
         </section>
@@ -990,7 +1042,8 @@ export default function VeoSide({
       {toast && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-50 flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 py-2 pl-4 pr-2 text-sm text-white shadow-lg"
+          style={anker.toast !== null ? { top: anker.toast } : undefined}
+          className={`${anker.toast !== null ? "absolute" : "fixed bottom-4"} left-1/2 z-50 flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-xl bg-slate-900 py-2 pl-4 pr-2 text-sm text-white shadow-lg`}
         >
           <span>{toast.tekst}</span>
           {toast.fortryd ? (
@@ -1013,7 +1066,7 @@ export default function VeoSide({
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
