@@ -44,6 +44,9 @@ function skift(
   return { mister, faar };
 }
 
+// Nøgle for formularen til en ansvarlig for alle hold.
+const ALLE = "*alle*";
+
 const KORT = new Intl.DateTimeFormat("da-DK", {
   day: "numeric",
   month: "short",
@@ -111,6 +114,43 @@ export default function HoldListe({
 
   return (
     <div>
+      {/* Ansvarlige for alle hold står ét sted, ikke på hver linje. De kan
+          booke for alle hold, men et hold uden egen ansvarlig vises stadig sådan,
+          og mails om holdets konflikter går kun til holdets egne. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+        <span className="text-sm font-semibold text-slate-950">Ansvarlige for alle hold:</span>
+        {ansvarlige
+          .filter((a) => a.alleHold)
+          .map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setAaben({ hold: ALLE, a })}
+              title={`${a.email}${a.mobil ? ` · ${a.mobil}` : ""}`}
+              className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs! font-semibold! text-slate-800 hover:bg-slate-200"
+            >
+              {a.navn}
+            </button>
+          ))}
+        <button
+          type="button"
+          onClick={() => setAaben({ hold: ALLE, a: null })}
+          className="rounded-full px-2 py-0.5 text-xs! font-semibold! text-red-700 hover:bg-red-50"
+        >
+          + Ansvarlig for alle hold
+        </button>
+        {aaben?.hold === ALLE && (
+          <div className="basis-full">
+            <AnsvarligForm
+              key={aaben.a?.id ?? "ny-alle"}
+              start={aaben.a ?? { hold: [], alleHold: true }}
+              hold={gemte}
+              alle={ansvarlige}
+              luk={() => setAaben(null)}
+            />
+          </div>
+        )}
+      </div>
       <div
         className="hidden gap-3 px-3 pb-1 text-xs font-semibold text-slate-500 md:grid md:grid-cols-[2rem_10rem_minmax(0,1fr)_6.5rem_6.5rem_8.5rem] md:items-center"
         aria-hidden="true"
@@ -141,7 +181,7 @@ export default function HoldListe({
             </span>
             {gemte.includes(h.navn) ? (
               <AnsvarligeChips
-                ansvarlige={ansvarlige.filter((a) => a.hold.includes(h.navn))}
+                ansvarlige={ansvarlige.filter((a) => !a.alleHold && a.hold.includes(h.navn))}
                 vaelg={(a) => setAaben({ hold: h.navn, a })}
                 ny={() => setAaben({ hold: h.navn, a: null })}
               />

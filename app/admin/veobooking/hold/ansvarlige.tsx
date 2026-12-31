@@ -32,7 +32,7 @@ export function AnsvarligeChips({
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
       {ansvarlige.length === 0 && (
         <span
-          title="Holdet kan ikke booke, før det har en ansvarlig"
+          title="Holdet har ingen egen ansvarlig. Kun Admin og ansvarlige for alle hold kan booke for det."
           className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300"
         >
           Ingen ansvarlig
@@ -63,7 +63,7 @@ export function AnsvarligeChips({
   );
 }
 
-type Form = { navn: string; email: string; mobil: string; hold: string[] };
+type Form = { navn: string; email: string; mobil: string; hold: string[]; alleHold: boolean };
 
 export function AnsvarligForm({
   start,
@@ -72,7 +72,7 @@ export function AnsvarligForm({
   luk,
 }: {
   // Eksisterende person, eller kun det hold, der blev trykket på.
-  start: Ansvarlig | { hold: string[] };
+  start: Ansvarlig | { hold: string[]; alleHold?: boolean };
   hold: string[];
   alle: Ansvarlig[];
   luk: () => void;
@@ -81,8 +81,8 @@ export function AnsvarligForm({
   const id = "id" in start ? start.id : null;
   const [f, setF] = useState<Form>(
     "id" in start
-      ? { navn: start.navn, email: start.email, mobil: start.mobil, hold: start.hold }
-      : { navn: "", email: "", mobil: "", hold: start.hold },
+      ? { navn: start.navn, email: start.email, mobil: start.mobil, hold: start.hold, alleHold: start.alleHold }
+      : { navn: "", email: "", mobil: "", hold: start.hold, alleHold: start.alleHold === true },
   );
   const [fejl, setFejl] = useState("");
   const [venter, gaa] = useTransition();
@@ -93,7 +93,9 @@ export function AnsvarligForm({
   const gem = (e: React.FormEvent) => {
     e.preventDefault();
     setFejl("");
-    const data = kendt ? { ...f, hold: [...new Set([...kendt.hold, ...f.hold])] } : f;
+    const data = kendt
+      ? { ...f, hold: [...new Set([...kendt.hold, ...f.hold])], alleHold: f.alleHold || kendt.alleHold }
+      : f;
     gaa(async () => {
       const s = await gemVeoAnsvarlig(data, kendt?.id ?? id ?? "");
       if (!s.ok) return setFejl(s.fejl);
@@ -143,12 +145,22 @@ export function AnsvarligForm({
       </div>
       {kendt && (
         <p className="text-xs text-slate-600">
-          {kendt.navn} er allerede ansvarlig for {kendt.hold.join(", ") || "intet hold"}. Holdet lægges til.
+          {kendt.navn} er allerede ansvarlig for {kendt.alleHold ? "alle hold" : kendt.hold.join(", ") || "intet hold"}.
+          {f.alleHold && !kendt.alleHold ? " Personen bliver ansvarlig for alle hold." : " Holdet lægges til."}
         </p>
       )}
       <fieldset>
         <legend className="text-xs font-semibold text-slate-600">Ansvarlig for</legend>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        <label className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-red-700"
+            checked={f.alleHold}
+            onChange={(e) => setF({ ...f, alleHold: e.target.checked })}
+          />
+          Alle hold, også hold, der oprettes senere
+        </label>
+        <div className={`mt-1 flex flex-wrap gap-x-4 gap-y-1 ${f.alleHold ? "hidden" : ""}`}>
           {hold.map((h) => (
             <label key={h} className="flex items-center gap-1.5 text-sm text-slate-800">
               <input

@@ -8,7 +8,7 @@ import { FELT } from "./faelles";
 // Login for holdansvarlige øverst på trænersiden: mail, så en kode fra mailen.
 // Bagefter husker en cookie browseren, så det skal kun gøres én gang.
 
-type Props = { traener: { navn: string; hold: string[] } | null };
+type Props = { traener: { navn: string; hold: string[]; alleHold?: boolean } | null };
 
 const KNAP =
   "rounded-lg bg-red-700 px-4 py-2 text-sm! font-bold! text-white hover:bg-red-800 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2";
@@ -39,7 +39,13 @@ export default function TraenerLogin({ traener }: Props) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-950">
         <p>
           Logget ind som <strong>{traener.navn}</strong>
-          {traener.hold.length > 0 ? <> · kan booke for {traener.hold.join(", ")}</> : <> · ingen hold endnu</>}
+          {traener.alleHold ? (
+            <> · kan booke for alle hold</>
+          ) : traener.hold.length > 0 ? (
+            <> · kan booke for {traener.hold.join(", ")}</>
+          ) : (
+            <> · ingen hold endnu</>
+          )}
         </p>
         <button
           type="button"
