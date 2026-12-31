@@ -58,6 +58,8 @@ type BookingPanelProps = {
   handling: (forrige: OpretResultat, fd: FormData) => Promise<OpretResultat>;
   aflysKraeverGrund: boolean;
   aflysHandling: (forrige: AflysResultat, fd: FormData) => Promise<AflysResultat>;
+  // Navn, mail og mobil fra VEO-login, hvis browseren er logget ind der.
+  kendtKontakt?: { navn: string; email: string; mobil: string };
 };
 
 export default function BookingPanel({
@@ -74,6 +76,7 @@ export default function BookingPanel({
   handling,
   aflysKraeverGrund,
   aflysHandling,
+  kendtKontakt,
 }: BookingPanelProps) {
   const [resultat, formAction, venter] = useActionState<OpretResultat, FormData>(handling, {
     tilstand: "uroert",
@@ -95,7 +98,8 @@ export default function BookingPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage findes først i browseren
     setHuskede(laesKontakt());
   }, []);
-  const tom: Indtastning = { ...TOM_INDTASTNING, ...huskede };
+  // Tomme felter udfyldes fra VEO-login, hvis browseren er logget ind der.
+  const tom: Indtastning = { ...TOM_INDTASTNING, ...kendtKontakt, ...udenTomme(huskede) };
 
   // Det, der sidst blev sendt. Gemmes som huskede oplysninger, når svaret er ok.
   const sendt = useRef<HuskedeKontakt | null>(null);
@@ -342,4 +346,8 @@ export default function BookingPanel({
       </dialog>
     </div>
   );
+}
+
+function udenTomme<T extends object>(o: T): Partial<T> {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "")) as Partial<T>;
 }

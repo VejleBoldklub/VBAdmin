@@ -25,6 +25,7 @@ import {
 } from "@/features/lokalebooking/uge";
 import { Husregler } from "@/components/lokalebooking/husregler";
 import BookingPanel from "./booking-panel";
+import { hentTraener } from "@/features/veobooking/traener";
 
 type LokalebookingPageProps = {
   params: Promise<{ lokale: string }>;
@@ -83,6 +84,13 @@ export default async function LokalebookingPage({
   // vises den aktuelle frem for en fejlside: en besøgende i klubbens iframe skal
   // ikke rammes af et forkert link.
   const sp = await searchParams;
+  // Er browseren logget ind på VEO-booking som holdansvarlig, kendes navn, mail
+  // og mobil derfra (rettes i Admin > VEO > Hold). Bruges kun til at udfylde
+  // tomme felter; lokalebooking kræver selv ingen kode.
+  const traener = await hentTraener().catch(() => null);
+  const kendtKontakt = traener
+    ? { navn: traener.navn, email: traener.email, mobil: traener.mobil ?? "" }
+    : undefined;
   const indlejret = erIndlejret(sp.embed);
 
   const oensketUge = sp.uge;
@@ -230,6 +238,7 @@ export default async function LokalebookingPage({
             handling={handling}
             aflysKraeverGrund={lokale.aflysningKraeverGrund}
             aflysHandling={aflysHandling}
+            kendtKontakt={kendtKontakt}
           />
         </div>
       </div>
