@@ -18,7 +18,7 @@ import { useState } from "react";
 
 // Ugens syv dage hen ad, og hver dags kampe i tidsorden ned ad i dagens
 // kolonne, så intet bliver klemt eller skåret af. Grøn er booket med
-// kamera, blå stiplet står på venteliste, gul mangler svar, grå bruger ikke VEO.
+// kamera, blå (tynd stiplet kant) står på venteliste, gul mangler svar, grå bruger ikke VEO.
 // På en telefon vises ugen i stedet som en liste dag for dag.
 
 type Props = {
@@ -184,10 +184,12 @@ function placer(punkter: Punkt[], hold: readonly string[] = []) {
 
 const FARVE: Record<Punkt["status"], string> = {
   // Kim 31.12.2026: en farve pr. status. Grøn = booket, gul = mangler svar,
-  // grå = bruger ikke VEO. Venteliste (booket, men intet kamera) er blå
-  // stiplet. Status står altid også med ord.
+  // grå = bruger ikke VEO. Venteliste (booket, men intet kamera) er blå,
+  // bygget som de andre (tynd kant + venstre stribe) med en diskret stiplet
+  // kant, så den ikke ser større ud (Kim 31.12.2026).
   kamera: "border border-green-600 border-l-4 bg-green-100 text-green-950",
-  venteliste: "border-2 border-dashed border-blue-500 bg-blue-50 text-blue-950",
+  venteliste:
+    "border border-dashed border-blue-400 border-l-4 border-l-blue-600 [border-left-style:solid] bg-blue-50 text-blue-950",
   ubooket: "border border-amber-400 border-l-4 bg-amber-50 text-amber-950",
   fravalgt: "border border-slate-300 border-l-4 bg-slate-100 text-slate-500",
 };
@@ -403,16 +405,16 @@ export default function UgePlan({
     <div className="rounded-xl border border-slate-200 bg-white">
       {/* Forklaring af farverne øverst, for alle (Kim 31.12.2026): hver status
           som et mærke i samme farve som kalenderens blokke. */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold sm:text-sm">
-        <span className="mr-1 text-slate-600">Farver:</span>
-        <span className={`rounded px-2 py-0.5 ${FARVE.kamera}`}>Booket</span>
-        <span className={`rounded px-2 py-0.5 ${FARVE.venteliste}`}>Venteliste</span>
-        <span className={`rounded px-2 py-0.5 ${FARVE.ubooket}`}>Mangler svar</span>
-        <span className={`rounded px-2 py-0.5 ${FARVE.fravalgt}`}>Bruger ikke VEO</span>
-        <span className="ml-1 flex items-center gap-1 text-slate-700">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+        <span className="mr-1 text-slate-500">Farver:</span>
+        <span className={`rounded px-1.5 leading-5 ${FARVE.kamera}`}>Booket</span>
+        <span className={`rounded px-1.5 leading-5 ${FARVE.venteliste}`}>Venteliste</span>
+        <span className={`rounded px-1.5 leading-5 ${FARVE.ubooket}`}>Mangler svar</span>
+        <span className={`rounded px-1.5 leading-5 ${FARVE.fravalgt}`}>Bruger ikke VEO</span>
+        <span className="flex items-center gap-1 text-slate-600 sm:ml-auto">
           <HU ude={false} /> hjemme
         </span>
-        <span className="flex items-center gap-1 text-slate-700">
+        <span className="ml-1 flex items-center gap-1 text-slate-600">
           <HU ude /> ude
         </span>
       </div>
@@ -498,7 +500,7 @@ export default function UgePlan({
                       type="button"
                       onClick={() => setAaben(aaben === dato ? null : dato)}
                       aria-expanded={aaben === dato}
-                      className={`mb-1 w-full rounded px-1 py-0.5 text-[10px]! font-bold! leading-tight ${vente ? "border border-dashed border-blue-500 bg-blue-50 text-blue-800" : "border border-amber-400 bg-amber-50 text-amber-800"}`}
+                      className={`mb-1 w-full rounded px-1 py-0.5 text-[10px]! font-bold! leading-tight ${vente ? "border border-dashed border-blue-400 bg-blue-50 text-blue-800" : "border border-amber-400 bg-amber-50 text-amber-800"}`}
                     >
                       +{uk.length} uden kamera
                     </button>
