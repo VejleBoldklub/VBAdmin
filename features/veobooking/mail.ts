@@ -111,18 +111,20 @@ export async function mailVeoAnsvarlige(
 }
 
 // Sender mails til dem, der skiftede mellem kamera og venteliste. `egne` er de
-// bookinger, ændringen gjaldt; de får ingen mail.
+// bookinger, ændringen gjaldt; de får ingen mail. `holdFoer` er fortrinslisten
+// før ændringen, når det er selve listen, der er ændret i Admin > Hold.
 export async function mailOmAendringer(
   foer: Map<string, VeoBooking[]>,
   efter: Map<string, VeoBooking[]>,
   egne: Set<string>,
   hold: readonly string[],
   fristDage: number,
-  svarTil: string | null
+  svarTil: string | null,
+  holdFoer: readonly string[] = hold,
 ): Promise<void> {
   const opgaver: Promise<void>[] = [];
   for (const [dato, nu] of efter) {
-    const p0 = pladser(foer.get(dato) ?? [], hold, fristDage);
+    const p0 = pladser(foer.get(dato) ?? [], holdFoer, fristDage);
     const p1 = pladser(nu, hold, fristDage);
     for (const b of nu) {
       if (egne.has(b.id)) continue;

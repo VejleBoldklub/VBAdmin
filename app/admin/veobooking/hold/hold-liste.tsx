@@ -179,7 +179,10 @@ export default function HoldListe({
           <p className="font-semibold">Gemmer du, ændres kameraerne for bookinger, der allerede er lavet:</p>
           {virkning.mister.length > 0 && <p>Mister kameraet og kommer på venteliste: {virkning.mister.map(hvad).join(", ")}.</p>}
           {virkning.faar.length > 0 && <p>Får et kamera: {virkning.faar.map(hvad).join(", ")}.</p>}
-          <p className="mt-1 text-xs">Der sendes ingen mails. Sig det selv til holdene, hvis det er nødvendigt.</p>
+          <p className="mt-1 text-xs">
+            Når du gemmer, får de en mail om det (med kopi til VEO-mailen):{" "}
+            {[...virkning.mister, ...virkning.faar].map((b) => b.hold).filter((h, i, l) => l.indexOf(h) === i).join(", ")}.
+          </p>
         </div>
       )}
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -216,7 +219,7 @@ export default function HoldListe({
       </div>
       <p className="mt-4 text-xs leading-5 text-slate-500">
         Sletter du et hold, bliver dets bookinger stående, men de kommer bagerst i køen. Ændringer gælder med det samme,
-        også for bookinger, der allerede er lavet. Der sendes ingen mails, når listen ændres.
+        også for bookinger, der allerede er lavet. Mister eller får en booking et kamera, får bestilleren en mail.
       </p>
     </div>
   );

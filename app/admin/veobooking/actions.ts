@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { kraevAdgang } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { synkroniserKampe } from "@/features/veobooking/kampsync";
-import { normalEmail } from "@/features/veobooking/koe";
+import { after } from "next/server";
+import { normalEmail, rangListe, type VeoBooking } from "@/features/veobooking/koe";
+import { hentHoldListe, hentIndstillinger, hentVeoBookinger } from "@/features/veobooking/data";
+import { mailOmAendringer } from "@/features/veobooking/mail";
 import { banebookingSti } from "@/features/veobooking/banebooking";
 import { danskTid } from "@/features/lokalebooking/regler";
 
@@ -39,6 +42,8 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   const smaa = hold.map((h) => h.navn.toLowerCase());
   if (new Set(smaa).size !== smaa.length) return { ok: false, fejl: "Det samme hold står to gange." };
   const navne = hold.map((h) => h.navn);
+  // Den gamle fortrinsliste, så dem, der mister eller får et kamera, kan få mail.
+  const rangFoer = rangListe(await hentHoldListe());
 
   // Først de nye og flyttede, så de fjernede. Går det galt midtvejs, står der
   // højst et hold for meget, aldrig for lidt.
@@ -68,7 +73,26 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   }
 
   opdater();
+  mailEfterNyListe(rangFoer, rangListe(hold));
   return { ok: true };
+}
+
+// Kim 31.12.2026: ændrer en ny rækkefølge eller et flueben, hvem der har et
+// kamera, får bestillerne samme mail som ved andre ændringer (cc veo.booking@).
+function mailEfterNyListe(foer: string[], efter: string[]) {
+  if (JSON.stringify(foer) === JSON.stringify(efter)) return;
+  after(async () => {
+    try {
+      const ind = await hentIndstillinger();
+      const r = await hentVeoBookinger(danskTid(new Date()).dato, true, true);
+      if (!r.ok) return;
+      const dage = new Map<string, VeoBooking[]>();
+      for (const b of r.bookinger) dage.set(b.dato, [...(dage.get(b.dato) ?? []), b]);
+      await mailOmAendringer(dage, dage, new Set(), efter, ind.fristDage, ind.svarTil, foer);
+    } catch (e) {
+      console.error(`VEO-mails efter ny holdliste kunne ikke sendes: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  });
 }
 
 function opdater() {
