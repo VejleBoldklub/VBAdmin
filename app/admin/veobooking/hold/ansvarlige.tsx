@@ -29,10 +29,13 @@ export function AnsvarligeChips({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex min-w-48 flex-1 flex-wrap items-center gap-1.5">
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
       {ansvarlige.length === 0 && (
-        <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300">
-          Ingen ansvarlig, kan ikke booke
+        <span
+          title="Holdet kan ikke booke, før det har en ansvarlig"
+          className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300"
+        >
+          Ingen ansvarlig
         </span>
       )}
       {ansvarlige.map((a) => (
