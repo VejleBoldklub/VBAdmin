@@ -19,11 +19,14 @@ const FELT =
 // Navnene på holdets række, eller "Ingen ansvarlig".
 export function AnsvarligeChips({
   ansvarlige,
+  alleHold = [],
   vaelg,
   ny,
   disabled,
 }: {
   ansvarlige: Ansvarlig[];
+  // Ansvarlige for alle hold: vises lysere på hver række (Kim 31.12.2026).
+  alleHold?: Ansvarlig[];
   vaelg: (a: Ansvarlig) => void;
   ny: () => void;
   disabled?: boolean;
@@ -32,10 +35,14 @@ export function AnsvarligeChips({
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
       {ansvarlige.length === 0 && (
         <span
-          title="Holdet har ingen egen ansvarlig. Kun Admin og ansvarlige for alle hold kan booke for det."
+          title={
+            alleHold.length
+              ? "Holdet har ingen egen ansvarlig, kun en for alle hold."
+              : "Ingen kan booke for holdet på trænersiden, kun Admin."
+          }
           className="rounded bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-300"
         >
-          Ingen ansvarlig
+          {alleHold.length ? "Mangler egen" : "Ingen ansvarlig"}
         </span>
       )}
       {ansvarlige.map((a) => (
@@ -49,6 +56,18 @@ export function AnsvarligeChips({
         >
           {a.navn}
           {!a.mobil && " · mangler mobil"}
+        </button>
+      ))}
+      {alleHold.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          disabled={disabled}
+          onClick={() => vaelg(a)}
+          title={`${a.email} · ansvarlig for alle hold`}
+          className="rounded-full border border-dashed border-slate-300 px-2.5 py-0.5 text-xs! font-medium! text-slate-500 hover:bg-slate-50"
+        >
+          {a.navn} · alle hold
         </button>
       ))}
       <button
