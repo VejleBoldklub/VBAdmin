@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { harAdgangTil, hentBruger } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
@@ -55,9 +55,29 @@ export async function hentTraener(): Promise<Traener | null> {
   return r.veo_ansvarlige;
 }
 
+// Kom kaldet fra Admin-modulet? Next sender sidens adresse som Referer ved
+// server actions (samme domæne).
+async function fraAdmin(): Promise<boolean> {
+  const r = (await headers()).get("referer");
+  if (!r) return false;
+  try {
+    return new URL(r).pathname.startsWith("/admin");
+  } catch {
+    return false;
+  }
+}
+
+// På trænersiden gælder login som holdansvarlig, også for en Admin-bruger: der
+// booker og retter man kun for sine egne hold (Kim 31.12.2026: "i træner login
+// kan man kun editere sit eget hold"). Admin kan alt i Admin-modulet. En
+// Admin-bruger, der ikke er logget ind som ansvarlig, beholder Admin på
+// trænersiden. Det er en regel for arbejdsgangen, ikke en sikkerhedsgrænse:
+// Admin-brugeren kan altid alt i Admin.
 export async function hvem(): Promise<Hvem> {
   const [bruger, traener] = await Promise.all([hentBruger(), hentTraener()]);
-  return { admin: !!bruger && harAdgangTil(bruger, "veobooking"), traener };
+  const admin = !!bruger && harAdgangTil(bruger, "veobooking");
+  if (admin && traener && !(await fraAdmin())) return { admin: false, traener };
+  return { admin, traener };
 }
 
 export function maaRette(h: Hvem, hold: string): boolean {
