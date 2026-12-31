@@ -13,6 +13,7 @@ import {
   type VeoBooking,
 } from "@/features/veobooking/koe";
 import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
+import { useState } from "react";
 
 // Ugens syv dage hen ad, og hver dags kampe i tidsorden ned ad i dagens
 // kolonne, så intet bliver klemt eller skåret af. Grøn er booket med
@@ -84,8 +85,9 @@ function VeoNr({ nr }: { nr: number }) {
 // VEO står i det første kamera, der er ledigt på tidspunktet, dvs. hvor den
 // ville lande, hvis den blev booket. Kampe uden svar placeres efter klubbens
 // prioritering (holdenes rækkefølge i Admin), så de to højest prioriterede står
-// under VEO 1 og 2 (Kim 31.12.2026). Venteliste og kampe uden plads deler en
-// ekstra smal kolonne til højre, kun når de findes.
+// under VEO 1 og 2 (Kim 31.12.2026). Venteliste og kampe uden plads står ikke i
+// en kolonne, men samles i feltet "+N uden kamera" øverst på dagen (Kim
+// 31.12.2026: må ikke fylde, når der er mange).
 function placer(punkter: Punkt[], hold: readonly string[] = []) {
   const spor: Punkt[][] = [[], []];
   const ekstra: Punkt[] = [];
@@ -94,7 +96,6 @@ function placer(punkter: Punkt[], hold: readonly string[] = []) {
     venstre: number;
     bredde: number;
     s: number | "hel" | "x";
-    fra?: number;
   }[] = [];
   const efterTid = [...punkter].sort((a, b) => a.fra - b.fra);
   for (const p of efterTid.filter((p) => p.status === "kamera")) {
@@ -120,22 +121,17 @@ function placer(punkter: Punkt[], hold: readonly string[] = []) {
     } else ekstra.push(p);
   }
   ekstra.push(...efterTid.filter((p) => p.status === "venteliste"));
-  // Ekstra-kolonnen til højre. Overlapper to punkter, rykkes det næste ned
-  // under det forrige, så intet ligger oven i hinanden. Tiden står i teksten.
-  const kam = ekstra.length ? 100 * (2 / 3) : 100;
   for (const x of ud) {
     if (typeof x.s === "number") {
-      x.venstre = (x.s * kam) / 2;
-      x.bredde = kam / 2;
+      x.venstre = x.s * 50;
+      x.bredde = 50;
     }
   }
-  let bund = -Infinity;
-  for (const p of ekstra.sort((a, b) => a.fra - b.fra)) {
-    const fra = Math.max(p.fra, bund);
-    ud.push({ p: p.status === "ubooket" ? { ...p, udenPlads: true } : p, venstre: kam, bredde: 100 - kam, s: "x", fra });
-    bund = fra + Math.max(40, p.til - p.fra);
-  }
-  return { ud, ekstra: ekstra.length > 0, kam };
+  const udenKamera = ekstra
+    .sort((a, b) => a.orden - b.orden || a.fra - b.fra)
+    .map((p) => (p.status === "ubooket" ? { ...p, udenPlads: true } : p));
+  for (const p of udenKamera) ud.push({ p, venstre: 0, bredde: 0, s: "x" });
+  return { ud, udenKamera };
 }
 
 const FARVE: Record<Punkt["status"], string> = {
@@ -229,6 +225,8 @@ export default function UgePlan({
   kameraTid: kt = STANDARD_KAMERATID,
 }: Props) {
   const kampSlut = (k: KalenderKamp) => kampSlutMin(k);
+  // Den dag, hvis liste "uden kamera" er foldet ud.
+  const [aaben, setAaben] = useState<string | null>(null);
 
   const dage = datoer.map((dato) => {
     const dag = bookinger.filter((b) => b.dato === dato);
@@ -438,27 +436,59 @@ export default function UgePlan({
           <span />
           {dage.map(({ dato, punkter }, i) => {
             const pl = placer(punkter, hold);
+            const uk = pl.udenKamera;
+            const vente = uk.some((p) => p.status === "venteliste");
             return (
               <div
                 key={dato}
-                className={`border-l-2 border-slate-400 ${dato === iDag ? "bg-red-50" : i % 2 ? "bg-slate-100" : "bg-white"}`}
+                className={`relative flex flex-col border-l-2 border-slate-400 ${dato === iDag ? "bg-red-50" : i % 2 ? "bg-slate-100" : "bg-white"}`}
               >
                 {dagHoved(dato, "w-full px-1 pt-2 pb-1 text-center")}
+                {/* Altid kun VEO 1 og 2. Det, der ikke har et kamera, ligger i
+                    et lille felt, der foldes ud. Blåt, hvis nogen står på venteliste. */}
+                <div className="flex-1 px-1">
+                  {uk.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAaben(aaben === dato ? null : dato)}
+                      aria-expanded={aaben === dato}
+                      className={`mb-1 w-full rounded px-1 py-0.5 text-[10px]! font-bold! leading-tight ${vente ? "border border-dashed border-blue-500 bg-blue-50 text-blue-800" : "border border-amber-400 bg-amber-50 text-amber-800"}`}
+                    >
+                      +{uk.length} uden kamera
+                    </button>
+                  )}
+                </div>
+                {aaben === dato && uk.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Luk"
+                      className="fixed inset-0 z-20 cursor-default"
+                      onClick={() => setAaben(null)}
+                    />
+                    <div
+                      className={`absolute top-full z-30 mt-1 w-64 space-y-1.5 rounded-lg border border-slate-200 bg-white p-2 text-left shadow-lg ${i >= 4 ? "right-0" : "left-0"}`}
+                    >
+                      <p className="text-[11px] font-bold text-slate-700">
+                        Uden kamera {dagNavn(dato).toLowerCase()} {dagTal(dato)}
+                      </p>
+                      {uk.map((p) =>
+                        knap(
+                          p.tryk ? { ...p, tryk: () => { setAaben(null); p.tryk!(); } } : p,
+                          `block w-full rounded-md px-2 py-1.5 text-xs ${FARVE[p.status]}`,
+                          undefined,
+                        ),
+                      )}
+                    </div>
+                  </>
+                )}
                 <div className="flex text-center text-[10px] font-semibold text-slate-500">
-                  <span className="py-0.5" style={{ width: `${pl.kam / 2}%` }}>
+                  <span className="w-1/2 py-0.5">
                     <VeoNr nr={1} />
                   </span>
-                  <span
-                    className="border-l border-dashed border-slate-300 py-0.5"
-                    style={{ width: `${pl.kam / 2}%` }}
-                  >
+                  <span className="w-1/2 border-l border-dashed border-slate-300 py-0.5">
                     <VeoNr nr={2} />
                   </span>
-                  {pl.ekstra && (
-                    <span className="flex-1 border-l border-dashed border-slate-300 py-0.5 text-blue-700">
-                      Uden kamera
-                    </span>
-                  )}
                 </div>
               </div>
             );
@@ -489,26 +519,14 @@ export default function UgePlan({
                   style={{ top: top(m) }}
                 />
               ))}
-              <div
-                className="absolute inset-y-0 border-l border-dashed border-slate-300"
-                style={{ left: `${placer(punkter, hold).kam / 2}%` }}
-              />
-              {placer(punkter, hold).ekstra && (
-                <div
-                  className="absolute inset-y-0 border-l border-dashed border-slate-300"
-                  style={{ left: `${placer(punkter, hold).kam}%` }}
-                />
-              )}
-              {placer(punkter, hold).ud.map(({ p, venstre, bredde, fra }) =>
+              <div className="absolute inset-y-0 left-1/2 border-l border-dashed border-slate-300" />
+              {placer(punkter, hold).ud.filter((x) => typeof x.s === "number").map(({ p, venstre, bredde }) =>
                 knap(
                   p,
                   `absolute overflow-hidden rounded px-1 py-0.5 ${FARVE[p.status]}`,
                   {
-                    top: top(fra ?? p.fra) + 1,
-                    height:
-                      fra !== undefined
-                        ? Math.max(40, p.til - p.fra) * PX - 2
-                        : Math.max(30, (p.til - p.fra) * PX - 2),
+                    top: top(p.fra) + 1,
+                    height: Math.max(30, (p.til - p.fra) * PX - 2),
                     left: `calc(${venstre}% + 2px)`,
                     width: `calc(${bredde}% - 4px)`,
                   },
