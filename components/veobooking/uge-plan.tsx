@@ -15,8 +15,8 @@ import {
 import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
 
 // Ugens syv dage hen ad, og hver dags kampe i tidsorden ned ad i dagens
-// kolonne, så intet bliver klemt eller skåret af. Rød er booket med
-// kamera, stiplet står på venteliste, hvid er en DBU-kamp, der ikke er booket.
+// kolonne, så intet bliver klemt eller skåret af. Grøn er booket med
+// kamera, rød stiplet står på venteliste, gul mangler svar, grå bruger ikke VEO.
 // På en telefon vises ugen i stedet som en liste dag for dag.
 
 type Props = {
@@ -127,10 +127,13 @@ function placer(punkter: Punkt[]) {
 }
 
 const FARVE: Record<Punkt["status"], string> = {
-  kamera: "border-red-800 bg-red-700 text-white",
-  venteliste: "border-2 border-dashed border-red-700 bg-white text-slate-950",
-  ubooket: "border border-amber-400 border-l-4 bg-white text-slate-800",
-  fravalgt: "border border-dashed border-slate-300 bg-slate-50/80 text-slate-400",
+  // Kim 31.12.2026: en farve pr. status. Grøn = booket, gul = mangler svar,
+  // grå = bruger ikke VEO. Venteliste (booket, men skubbet af fortrinsret) er
+  // rød stiplet. Status står altid også med ord.
+  kamera: "border border-green-600 border-l-4 bg-green-100 text-green-950",
+  venteliste: "border-2 border-dashed border-red-600 bg-red-50 text-red-950",
+  ubooket: "border border-amber-400 border-l-4 bg-amber-50 text-amber-950",
+  fravalgt: "border border-slate-300 border-l-4 bg-slate-100 text-slate-500",
 };
 
 export function MaglerSvar() {
@@ -144,7 +147,7 @@ export function MaglerSvar() {
 function Maerke({ p }: { p: Punkt }) {
   if (p.status === "kamera")
     return (
-      <span className="rounded bg-white/20 px-1 py-px text-[10px] font-bold">
+      <span className="rounded bg-green-700 px-1 py-px text-[10px] font-bold text-white">
         VEO booket
       </span>
     );
@@ -168,13 +171,17 @@ function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
         <span className="block truncate font-bold">{p.hold}</span>
         <span className="block break-words leading-tight">{p.modstander}</span>
         <span className="block truncate tabular-nums opacity-80">Kl. {p.kampKl}</span>
-        {p.status !== "kamera" && (
-          <span
-            className={`block break-words leading-tight font-semibold ${p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-red-700" : ""}`}
-          >
-            {p.status === "ubooket" ? "Mangler svar" : p.status === "fravalgt" ? "Bruger ikke VEO" : `Venteliste ${p.nr}`}
-          </span>
-        )}
+        <span
+          className={`block break-words leading-tight font-semibold ${p.status === "kamera" ? "text-green-800" : p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-red-700" : ""}`}
+        >
+          {p.status === "kamera"
+            ? "Booket"
+            : p.status === "ubooket"
+              ? "Mangler svar"
+              : p.status === "fravalgt"
+                ? "Bruger ikke VEO"
+                : `Venteliste ${p.nr}`}
+        </span>
       </>
     );
   return (
@@ -482,23 +489,23 @@ export default function UgePlan({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200 px-3 py-2.5 text-[11px] text-slate-600">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm bg-red-700" />
-          VEO booket
+          <span className="h-3 w-3 rounded-sm border border-l-4 border-green-600 bg-green-100" />
+          Grøn: VEO booket
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-red-700 bg-white" />
-          Venteliste, intet kamera endnu
+          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-red-600 bg-red-50" />
+          Rød stiplet: venteliste, intet kamera endnu
         </span>
         {vaelgKamp && (
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-white" />
-            Kamp, mangler svar
+            <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-amber-50" />
+            Gul: mangler svar
           </span>
         )}
         {vaelgKamp && (
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-sm border border-dashed border-slate-300 bg-slate-50" />
-            Bruger ikke VEO
+            <span className="h-3 w-3 rounded-sm border border-l-4 border-slate-300 bg-slate-100" />
+            Grå: bruger ikke VEO
           </span>
         )}
       </div>
