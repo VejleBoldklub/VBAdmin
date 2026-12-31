@@ -53,6 +53,8 @@ type Punkt = {
   ude: boolean;
   titel: string;
   tryk?: () => void;
+  // En kamp uden svar, der ikke er plads til, hvis alle hold booker.
+  udenPlads?: boolean;
 };
 
 function beskrivelse(b: VeoBooking, venteliste: number | null): string {
@@ -80,9 +82,11 @@ function VeoNr({ nr }: { nr: number }) {
 
 // Bookinger med kamera står i kamera 1 eller 2. En kamp uden svar eller uden
 // VEO står i det første kamera, der er ledigt på tidspunktet, dvs. hvor den
-// ville lande, hvis den blev booket. Venteliste
-// og kampe uden plads deler en ekstra smal kolonne til højre, kun når de findes.
-function placer(punkter: Punkt[]) {
+// ville lande, hvis den blev booket. Kampe uden svar placeres efter klubbens
+// prioritering (holdenes rækkefølge i Admin), så de to højest prioriterede står
+// under VEO 1 og 2 (Kim 31.12.2026). Venteliste og kampe uden plads deler en
+// ekstra smal kolonne til højre, kun når de findes.
+function placer(punkter: Punkt[], hold: readonly string[] = []) {
   const spor: Punkt[][] = [[], []];
   const ekstra: Punkt[] = [];
   const ud: {
@@ -100,7 +104,15 @@ function placer(punkter: Punkt[]) {
       ud.push({ p, venstre: 0, bredde: 0, s: i });
     } else ekstra.push(p);
   }
-  for (const p of efterTid.filter((p) => p.status === "ubooket" || p.status === "fravalgt")) {
+  const rang = (h: string) => {
+    const i = hold.indexOf(h);
+    return i === -1 ? hold.length : i;
+  };
+  const ikkeBooket = efterTid
+    .filter((p) => p.status === "ubooket" || p.status === "fravalgt")
+    // "Bruger ikke VEO" bagest: den skal ikke tage et kamera fra en kamp uden svar.
+    .sort((a, b) => Number(a.status === "fravalgt") - Number(b.status === "fravalgt") || rang(a.hold) - rang(b.hold) || a.fra - b.fra);
+  for (const p of ikkeBooket) {
     const i = spor.findIndex((l) => !l.some((x) => overlap(x, p)));
     if (i >= 0) {
       spor[i].push(p);
@@ -120,7 +132,7 @@ function placer(punkter: Punkt[]) {
   let bund = -Infinity;
   for (const p of ekstra.sort((a, b) => a.fra - b.fra)) {
     const fra = Math.max(p.fra, bund);
-    ud.push({ p, venstre: kam, bredde: 100 - kam, s: "x", fra });
+    ud.push({ p: p.status === "ubooket" ? { ...p, udenPlads: true } : p, venstre: kam, bredde: 100 - kam, s: "x", fra });
     bund = fra + Math.max(40, p.til - p.fra);
   }
   return { ud, ekstra: ekstra.length > 0, kam };
@@ -168,16 +180,18 @@ function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
   if (lille)
     return (
       <>
-        <span className="block truncate font-bold">{p.hold}</span>
+        <span className="block font-bold leading-tight">{p.hold}</span>
         <span className="block break-words leading-tight">{p.modstander}</span>
-        <span className="block truncate tabular-nums opacity-80">Kl. {p.kampKl}</span>
+        <span className="block whitespace-nowrap tabular-nums opacity-80">{p.kampKl}</span>
         <span
-          className={`block break-words leading-tight font-semibold ${p.status === "kamera" ? "text-green-800" : p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-blue-700" : ""}`}
+          className={`block leading-tight font-semibold ${p.status === "kamera" ? "text-green-800" : p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-blue-700" : ""}`}
         >
           {p.status === "kamera"
             ? "Booket"
             : p.status === "ubooket"
-              ? "Mangler svar"
+              ? p.udenPlads
+                ? "Mangler svar · intet kamera ledigt"
+                : "Mangler svar"
               : p.status === "fravalgt"
                 ? "Bruger ikke VEO"
                 : `Venteliste ${p.nr}`}
@@ -388,7 +402,7 @@ export default function UgePlan({
                   <span className="text-[11px] text-slate-400">ingen kampe</span>
                 </li>
               );
-            const spor = new Map(placer(r.punkter).ud.map((x) => [x.p.noegle, x.s]));
+            const spor = new Map(placer(r.punkter, hold).ud.map((x) => [x.p.noegle, x.s]));
             return (
               <li
                 key={r.dato}
@@ -423,7 +437,7 @@ export default function UgePlan({
         <div className="grid grid-cols-[36px_repeat(7,minmax(0,1fr))] border-b-2 border-slate-400">
           <span />
           {dage.map(({ dato, punkter }, i) => {
-            const pl = placer(punkter);
+            const pl = placer(punkter, hold);
             return (
               <div
                 key={dato}
@@ -477,15 +491,15 @@ export default function UgePlan({
               ))}
               <div
                 className="absolute inset-y-0 border-l border-dashed border-slate-300"
-                style={{ left: `${placer(punkter).kam / 2}%` }}
+                style={{ left: `${placer(punkter, hold).kam / 2}%` }}
               />
-              {placer(punkter).ekstra && (
+              {placer(punkter, hold).ekstra && (
                 <div
                   className="absolute inset-y-0 border-l border-dashed border-slate-300"
-                  style={{ left: `${placer(punkter).kam}%` }}
+                  style={{ left: `${placer(punkter, hold).kam}%` }}
                 />
               )}
-              {placer(punkter).ud.map(({ p, venstre, bredde, fra }) =>
+              {placer(punkter, hold).ud.map(({ p, venstre, bredde, fra }) =>
                 knap(
                   p,
                   `absolute overflow-hidden rounded px-1 py-0.5 ${FARVE[p.status]}`,
