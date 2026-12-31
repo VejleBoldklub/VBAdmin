@@ -492,7 +492,7 @@ export default function UgePlan({
         {vaelgKamp && (
           <span className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-white" />
-            Kamp fra DBU, mangler svar
+            Kamp, mangler svar
           </span>
         )}
         {vaelgKamp && (

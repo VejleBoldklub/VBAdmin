@@ -818,7 +818,7 @@ export default function VeoSide({
           {valgt && !kunLaes && (
             <div
               role="dialog"
-              aria-label="Kamp fra DBU"
+              aria-label="Kamp"
               className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm"
             >
               <span className="min-w-0 flex-1 text-slate-950">
@@ -892,7 +892,7 @@ export default function VeoSide({
       {!kunLaes && kampe.length > 0 && (
         <section className="mt-6">
           <h2 className="text-lg font-bold tracking-tight text-slate-950">
-            Kampe fra DBU uden VEO
+            Kampe uden svar
           </h2>
           <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
             {kampe.slice(0, 12).map((k) => (

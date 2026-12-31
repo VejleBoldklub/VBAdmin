@@ -26,7 +26,7 @@ export default async function VeoHoldAdmin() {
           Indstillinger
         </Link>
         ). Kun holdets ansvarlige kan booke på trænersiden. De logger ind med deres mail og en kode. Tryk på et navn for at rette det. Sæt flueben ved &quot;Hent kampe fra DBUs hjemmeside og Banebooking&quot; for de hold, der bruger VEO meget:
-        så står deres kampe fra DBU i kalenderen og kan bookes med ét klik.
+        så står deres kampe fra DBU og Banebooking i kalenderen og kan bookes med ét klik.
       </p>
       <div className="mt-6">
         <HoldListe start={hold} ansvarlige={ansvarlige} />

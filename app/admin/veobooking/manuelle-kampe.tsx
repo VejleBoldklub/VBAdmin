@@ -202,7 +202,7 @@ export default function ManuelleKampe({
             {samme.kampe.map((k) => (
               <div key={k.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Kamp mod {k.modstander} kl. {visKl(k.kl)} ({k.sted}){k.manuel ? ", skrevet ind her" : ", fra DBU"}
+                  Kamp mod {k.modstander} kl. {visKl(k.kl)} ({k.sted}){k.manuel ? ", skrevet ind her" : k.id.startsWith("bb-") ? ", fra Banebooking" : ", fra DBU"}
                   {k.fravalgt ? ", Bruger ikke VEO" : ""}
                 </span>
                 {!retId && (

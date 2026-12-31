@@ -17,15 +17,27 @@ import type { Mail, MailResultat } from "./mail";
 // af om mailen kom af sted, hviler på.
 type SmtpTransporter = Transporter<SMTPTransport.SentMessageInfo>;
 
-let transporter: SmtpTransporter | null = null;
+const transportere = new Map<string, SmtpTransporter>();
 
-function smtp(): SmtpTransporter | { manglende: string[] } {
-  if (transporter) return transporter;
+// VEO-bookingens egen konto hos One.com (veo.booking@). Samme server og port
+// som booking@. Kun når både bruger og kodeord er sat i Vercel; ellers sendes
+// VEO-mails fra booking@ som før, så intet holder op med at virke.
+export function veoKonto(): { user: string; pass: string } | null {
+  const user = process.env.VEO_SMTP_USER?.trim();
+  const pass = process.env.VEO_SMTP_PASS;
+  return user && pass ? { user, pass } : null;
+}
+
+function smtp(konto?: "veo"): SmtpTransporter | { manglende: string[] } {
+  const veo = konto === "veo" ? veoKonto() : null;
+  const noegle = veo ? "veo" : "standard";
+  const kendt = transportere.get(noegle);
+  if (kendt) return kendt;
 
   const host = process.env.SMTP_HOST;
   const port = process.env.SMTP_PORT;
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
+  const user = veo ? veo.user : process.env.SMTP_USER;
+  const pass = veo ? veo.pass : process.env.SMTP_PASS;
 
   const manglende = [
     ["SMTP_HOST", host],
@@ -43,7 +55,7 @@ function smtp(): SmtpTransporter | { manglende: string[] } {
     return { manglende: [`SMTP_PORT (ugyldig værdi: ${port})`] };
   }
 
-  transporter = nodemailer.createTransport({
+  const transporter: SmtpTransporter = nodemailer.createTransport({
     host,
     port: portnummer,
     // 465 er SSL/TLS fra første byte. De øvrige porte, fx 587, starter i klartekst
@@ -60,11 +72,15 @@ function smtp(): SmtpTransporter | { manglende: string[] } {
     socketTimeout: 20_000,
   });
 
+  transportere.set(noegle, transporter);
   return transporter;
 }
 
 export async function sendViaSmtp(mail: Mail, afsender: string): Promise<MailResultat> {
-  const forbindelse = smtp();
+  const veo = mail.konto === "veo" ? veoKonto() : null;
+  const forbindelse = smtp(mail.konto);
+  // Fra VEO-kontoen skal afsenderen være kontoens egen adresse, ellers afviser One.com.
+  if (veo) afsender = `${afsender.match(/^([^<]*)</)?.[1]?.trim() || "VEO-booking Vejle Boldklub"} <${veo.user}>`;
 
   if ("manglende" in forbindelse) {
     // Ikke en undtagelse: uden opsætning skal alt andet stadig virke. I udvikling
