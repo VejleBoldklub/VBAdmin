@@ -401,26 +401,18 @@ export default function UgePlan({
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white">
-      {/* Forklaring af farverne øverst, for alle (Kim 31.12.2026). */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-200 px-3 py-2.5 text-[11px] text-slate-600">
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border border-l-4 border-green-600 bg-green-100" />
-          Grøn: VEO booket
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-blue-500 bg-blue-50" />
-          Blå stiplet: venteliste, intet kamera endnu
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border border-l-4 border-amber-400 bg-amber-50" />
-          Gul: mangler svar
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border border-l-4 border-slate-300 bg-slate-100" />
-          Grå: bruger ikke VEO
-        </span>
-        <span className="flex items-center gap-1.5">
+      {/* Forklaring af farverne øverst, for alle (Kim 31.12.2026): hver status
+          som et mærke i samme farve som kalenderens blokke. */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold sm:text-sm">
+        <span className="mr-1 text-slate-600">Farver:</span>
+        <span className={`rounded px-2 py-0.5 ${FARVE.kamera}`}>Booket</span>
+        <span className={`rounded px-2 py-0.5 ${FARVE.venteliste}`}>Venteliste</span>
+        <span className={`rounded px-2 py-0.5 ${FARVE.ubooket}`}>Mangler svar</span>
+        <span className={`rounded px-2 py-0.5 ${FARVE.fravalgt}`}>Bruger ikke VEO</span>
+        <span className="ml-1 flex items-center gap-1 text-slate-700">
           <HU ude={false} /> hjemme
+        </span>
+        <span className="flex items-center gap-1 text-slate-700">
           <HU ude /> ude
         </span>
       </div>
