@@ -1,8 +1,12 @@
 "use client";
 
 import {
+  kameraTid as beregnKameraTid,
   kampSlutMin,
+  klampet,
   pladser,
+  STANDARD_KAMERATID,
+  type KameraTid,
   minutter,
   visKl,
   type KalenderKamp,
@@ -27,6 +31,9 @@ type Props = {
   // Kampe fra DBU, der ikke er booket. Et tryk fylder formularen ud.
   kampe?: KalenderKamp[];
   vaelgKamp?: (k: KalenderKamp) => void;
+  // Tiden omkring kampen fra Admin > Indstillinger. En kamp uden svar fylder
+  // den tid, kameraet vil blive reserveret, hvis kampen bookes.
+  kameraTid?: KameraTid;
 };
 
 type Punkt = {
@@ -198,6 +205,7 @@ export default function UgePlan({
   vaelgDag,
   kampe = [],
   vaelgKamp,
+  kameraTid: kt = STANDARD_KAMERATID,
 }: Props) {
   const kampSlut = (k: KalenderKamp) => kampSlutMin(k);
 
@@ -227,17 +235,19 @@ export default function UgePlan({
       };
     });
     if (vaelgKamp)
-      for (const k of kampe.filter((k) => k.dato === dato))
+      for (const k of kampe.filter((k) => k.dato === dato)) {
+        // "Bruger ikke VEO" fylder kun kampen. Mangler svar fylder kameraets tid.
+        const res = k.fravalgt ? null : beregnKameraTid(k.sted, k.kl, klampet(kampSlut(k)), kt);
         punkter.push({
           noegle: k.id,
-          fra: minutter(k.kl),
-          til: kampSlut(k),
+          fra: res ? minutter(res.start) : minutter(k.kl),
+          til: res ? minutter(res.slut) : kampSlut(k),
           hold: k.hold,
           modstander: k.modstander,
           sted: k.sted,
           kampKl: visKl(k.kl),
           orden: minutter(k.kl),
-          kameraKl: null,
+          kameraKl: res && (res.start !== k.kl || res.slut !== klampet(kampSlut(k))) ? `${visKl(res.start)}–${visKl(res.slut)}` : null,
           status: k.fravalgt ? "fravalgt" : "ubooket",
           nr: null,
           ude: k.sted === "ude",
@@ -246,6 +256,7 @@ export default function UgePlan({
             : `Mangler svar: ${k.hold} mod ${k.modstander} (${k.sted}) kl. ${visKl(k.kl)}. Tryk for at booke eller vælge VEO fra.`,
           tryk: () => vaelgKamp(k),
         });
+      }
     return { dato, punkter };
   });
 
