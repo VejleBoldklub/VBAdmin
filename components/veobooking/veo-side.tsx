@@ -907,22 +907,26 @@ export default function VeoSide({
                   {k.modstander} ({k.sted})
                 </span>
                 <MaglerSvar />
-                <button
-                  type="button"
-                  onClick={() => vaelgKamp(k)}
-                  disabled={venter}
-                  className={NAV}
-                >
-                  Book
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fravaelg(k)}
-                  disabled={venter}
-                  className={NAV}
-                >
-                  Skal ikke bruge VEO
-                </button>
+                {kanRette(k.hold) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => vaelgKamp(k)}
+                      disabled={venter}
+                      className={NAV}
+                    >
+                      Book
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fravaelg(k)}
+                      disabled={venter}
+                      className={NAV}
+                    >
+                      Skal ikke bruge VEO
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>

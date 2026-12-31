@@ -87,7 +87,7 @@ export default async function VeoBookingPage() {
           dublettjek={kampe.alle}
           vejledning={vejledning ? `/guides/${VEO_VEJLEDNING}` : undefined}
           kunneIkkeLaese={!r.ok}
-          mine={h.admin ? undefined : (t?.hold ?? [])}
+          mine={t ? t.hold : h.admin ? undefined : []}
           kontakt={t ? { navn: t.navn, mobil: t.mobil, email: t.email } : undefined}
           // Login-boksen vises også for Admin, så Admin kan prøve trænernes login.
           login={<TraenerLogin traener={t ? { navn: t.navn, hold: t.hold } : null} />}
