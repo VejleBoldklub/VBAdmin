@@ -157,6 +157,8 @@ export default function VeoSide({
   const [valgt, setValgt] = useState<KalenderKamp | null>(null);
   // Formularen vises først, når man trykker "Ny booking", en booking eller en kamp.
   const [aaben, setAaben] = useState(false);
+  // Prioriteringen kan foldes ud fra teksten øverst (Kim 31.12.2026).
+  const [visPrio, setVisPrio] = useState(false);
   const [fejl, setFejl] = useState("");
   const [toast, setToast] = useState<{
     tekst: string;
@@ -489,8 +491,16 @@ export default function VeoSide({
       {!kunLaes && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-2xl text-sm leading-6 text-slate-600">
-            Klubben har to VEO-kameraer. Er begge optaget, afgør klubbens
-            prioritering, hvem der får dem. Book senest {fristDage}{" "}
+            Klubben har to VEO-kameraer. Er begge optaget, afgør{" "}
+            <button
+              type="button"
+              aria-expanded={visPrio}
+              onClick={() => setVisPrio((x) => !x)}
+              className="font-semibold text-red-700 underline underline-offset-2 hover:text-red-800"
+            >
+              klubbens prioritering
+            </button>
+            , hvem der får dem. Book senest {fristDage}{" "}
             {fristDage === 1 ? "dag" : "dage"} før kampen for at bruge jeres
             fortrinsret.
             {vejledning && (
@@ -524,6 +534,27 @@ export default function VeoSide({
             >
               Ny booking
             </button>
+          )}
+          {visPrio && (
+            <div className="basis-full rounded-xl border border-slate-200 bg-white p-3 text-sm">
+              <p className="text-slate-600">
+                Prioriteringen gælder for bookinger lavet mindst {fristDage}{" "}
+                {fristDage === 1 ? "dag" : "dage"} før kampen. Senere bookinger
+                kommer bagerst.
+              </p>
+              <ol className="mt-2 columns-1 gap-6 sm:columns-2 lg:columns-3">
+                {rang.map((k, i) => {
+                  const ude = k.startsWith("ude:");
+                  return (
+                    <li key={k} className="flex items-center gap-1.5 break-inside-avoid py-0.5">
+                      <span className="w-6 text-right font-bold tabular-nums text-red-700">{i + 1}.</span>
+                      <span className="text-slate-950">{ude ? k.slice(4) : k}</span>
+                      <span className="text-xs text-slate-500">{ude ? "ude" : "hjemme"}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
           )}
         </div>
       )}

@@ -5,7 +5,7 @@ import { kraevAdgang } from "@/lib/adgang";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { synkroniserKampe } from "@/features/veobooking/kampsync";
 import { after } from "next/server";
-import { normalEmail, rangListe, type VeoBooking } from "@/features/veobooking/koe";
+import { normalEmail, rangListe, rensPrioritet, udeNoegle, type VeoBooking } from "@/features/veobooking/koe";
 import { hentHoldListe, hentIndstillinger, hentVeoBookinger } from "@/features/veobooking/data";
 import { mailOmAendringer } from "@/features/veobooking/mail";
 import { banebookingSti } from "@/features/veobooking/banebooking";
@@ -20,19 +20,22 @@ export type GemSvar = { ok: true } | { ok: false; fejl: string };
 
 const MAKS_HOLD = 40;
 
-type HoldInd = { navn: string; visKampe: boolean; udeTaeller: boolean };
+type HoldInd = { navn: string; visKampe: boolean };
 
-export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
+// Holdene (navn, Vis kampe automatisk) og fortrinslisten, hvor hvert hold står
+// to gange: hjemme ("<hold>") og ude ("ude:<hold>").
+export async function gemVeoHold(raa: unknown): Promise<GemSvar> {
   if (!(await kraevAdgang("veobooking")))
     return { ok: false, fejl: "Du er ikke logget ind med adgang til VEO-booking længere. Genindlæs siden." };
 
+  const x0 = (raa ?? {}) as { hold?: unknown; prioritet?: unknown };
+  const raaHold = x0.hold;
   if (!Array.isArray(raaHold)) return { ok: false, fejl: "Listen kunne ikke læses." };
   const hold: HoldInd[] = raaHold.map((h) => {
     const x = (h ?? {}) as Record<string, unknown>;
     return {
       navn: typeof x.navn === "string" ? x.navn.trim().replace(/\s+/g, " ") : "",
       visKampe: x.visKampe === true,
-      udeTaeller: x.udeTaeller !== false,
     };
   });
   if (hold.length === 0) return { ok: false, fejl: "Der skal være mindst ét hold." };
@@ -42,6 +45,10 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   const smaa = hold.map((h) => h.navn.toLowerCase());
   if (new Set(smaa).size !== smaa.length) return { ok: false, fejl: "Det samme hold står to gange." };
   const navne = hold.map((h) => h.navn);
+  const prioritet = rensPrioritet(
+    Array.isArray(x0.prioritet) ? x0.prioritet.filter((k): k is string => typeof k === "string") : [],
+    navne,
+  );
   // Den gamle fortrinsliste, så dem, der mister eller får et kamera, kan få mail.
   const rangFoer = rangListe(await hentHoldListe());
 
@@ -50,7 +57,13 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   const { error: fejlGem } = await supabaseAdmin
     .from("veo_hold")
     .upsert(
-      hold.map((h, i) => ({ navn: h.navn, raekkefoelge: i + 1, vis_kampe: h.visKampe, ude_taeller: h.udeTaeller })),
+      hold.map((h, i) => ({
+        navn: h.navn,
+        raekkefoelge: i + 1,
+        vis_kampe: h.visKampe,
+        rang_hjemme: prioritet.indexOf(h.navn) + 1,
+        rang_ude: prioritet.indexOf(udeNoegle(h.navn)) + 1,
+      })),
       { onConflict: "navn" }
     );
   if (fejlGem) {
@@ -73,7 +86,7 @@ export async function gemVeoHold(raaHold: unknown): Promise<GemSvar> {
   }
 
   opdater();
-  mailEfterNyListe(rangFoer, rangListe(hold));
+  mailEfterNyListe(rangFoer, prioritet);
   return { ok: true };
 }
 

@@ -212,9 +212,9 @@ function optagetAf<T extends Tid>(b: Tid, liste: T[]): T[] | null {
   return fuld.size ? [...fuld] : null;
 }
 
-// Fortrinslisten er holdene i rækkefølge. Tæller et holds udekampe ikke med
-// (Admin > Hold), står holdet også bagerst som "ude:<hold>": så kommer dets
-// udekampe efter alle andres kampe med fortrinsret, i holdenes rækkefølge.
+// Fortrinslisten (Kim 31.12.2026): hvert hold står to gange, hjemme som
+// "<hold>" og ude som "ude:<hold>", og de to kan flyttes hver for sig i
+// Admin > Hold. Et hold, der ikke står på listen, kommer bagerst.
 export function holdRang(h: string, hold: readonly string[], ude = false): number {
   const iUde = ude ? hold.indexOf(`ude:${h}`) : -1;
   if (iUde !== -1) return iUde;
@@ -222,8 +222,39 @@ export function holdRang(h: string, hold: readonly string[], ude = false): numbe
   return i === -1 ? hold.length : i;
 }
 
-export function rangListe(hold: readonly { navn: string; udeTaeller: boolean }[]): string[] {
-  return [...hold.map((h) => h.navn), ...hold.filter((h) => !h.udeTaeller).map((h) => `ude:${h.navn}`)];
+export const udeNoegle = (h: string) => `ude:${h}`;
+
+// Listen ud fra holdenes gemte pladser. Et hold uden gemt plads (fx før
+// rækkefølgen er sat første gang) får hjemme i holdenes rækkefølge og ude lige
+// efter, eller bagerst, hvis udekampene ikke tæller med (den gamle regel).
+export function rangListe(
+  hold: readonly {
+    navn: string;
+    udeTaeller?: boolean;
+    rangHjemme?: number | null;
+    rangUde?: number | null;
+  }[],
+): string[] {
+  const l: { k: string; r: number }[] = [];
+  hold.forEach((h, i) => {
+    l.push({ k: h.navn, r: h.rangHjemme ?? 1000 + i * 2 });
+    l.push({
+      k: udeNoegle(h.navn),
+      r: h.rangUde ?? (h.udeTaeller === false ? 5000 + i : 1000 + i * 2 + 1),
+    });
+  });
+  return l.sort((a, b) => a.r - b.r).map((x) => x.k);
+}
+
+// Gør en liste fra browseren gyldig: kun kendte hold, hver højst én gang, og
+// manglende hjemme/ude bagerst i holdenes rækkefølge.
+export function rensPrioritet(raa: readonly string[], hold: readonly string[]): string[] {
+  const gyldig = new Set(hold.flatMap((h) => [h, udeNoegle(h)]));
+  const ud: string[] = [];
+  for (const k of raa) if (gyldig.has(k) && !ud.includes(k)) ud.push(k);
+  for (const h of hold) if (!ud.includes(h)) ud.push(h);
+  for (const h of hold) if (!ud.includes(udeNoegle(h))) ud.push(udeNoegle(h));
+  return ud;
 }
 
 // Standard for fristen, hvis den ikke kan læses fra databasen.

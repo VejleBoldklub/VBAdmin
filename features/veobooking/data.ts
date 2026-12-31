@@ -363,8 +363,16 @@ export async function hentManuelleKampe(fra: string): Promise<ManuelKamp[]> {
   }));
 }
 
-// udeTaeller: holdets udekampe har samme fortrinsret som hjemmekampene.
-export type HoldRaekke = { navn: string; visKampe: boolean; udeTaeller: boolean };
+// rangHjemme/rangUde: pladsen på fortrinslisten for holdets hjemme- og
+// udekampe (Admin > Hold > Prioritering). udeTaeller er den gamle regel og
+// bruges kun, hvis pladserne ikke er sat.
+export type HoldRaekke = {
+  navn: string;
+  visKampe: boolean;
+  udeTaeller: boolean;
+  rangHjemme: number | null;
+  rangUde: number | null;
+};
 
 // Holdene i fortrinsrækkefølge, som de er sat i Admin, og om deres kampe fra
 // DBU vises i kalenderen. Kan
@@ -372,22 +380,30 @@ export type HoldRaekke = { navn: string; visKampe: boolean; udeTaeller: boolean 
 // bookingsiden stadig virker.
 export async function hentHoldListe(): Promise<HoldRaekke[]> {
   const standard = () =>
-    STANDARD_HOLD.map((navn) => ({ navn, visKampe: false, udeTaeller: true }));
+    STANDARD_HOLD.map((navn) => ({ navn, visKampe: false, udeTaeller: true, rangHjemme: null, rangUde: null }));
   try {
     const { data, error } = await supabaseAdmin
       .from("veo_hold")
-      .select("navn,vis_kampe,ude_taeller")
+      .select("*")
       .order("raekkefoelge");
     if (error) {
       console.error(`Kunne ikke hente VEO-hold: ${error.message}`);
       return standard();
     }
     const l = (
-      (data ?? []) as { navn: string; vis_kampe: boolean | null; ude_taeller: boolean | null }[]
+      (data ?? []) as {
+        navn: string;
+        vis_kampe: boolean | null;
+        ude_taeller: boolean | null;
+        rang_hjemme?: number | null;
+        rang_ude?: number | null;
+      }[]
     ).map((r) => ({
       navn: r.navn,
       visKampe: r.vis_kampe === true,
       udeTaeller: r.ude_taeller !== false,
+      rangHjemme: r.rang_hjemme ?? null,
+      rangUde: r.rang_ude ?? null,
     }));
     return l.length ? l : standard();
   } catch (e) {
