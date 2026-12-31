@@ -40,22 +40,11 @@ export default async function VeoFaner({
           , når VEO er officielt i gang.
         </p>
       )}
-      {/* Fanerne bliver stående øverst, når man scroller, og undersiderne har
-          et link tilbage til VEO, så man ikke kun kan komme til hovedmenuen
-          (Kim 31.12.2026). */}
+      {/* Fanerne bliver stående øverst, når man scroller (Kim 31.12.2026). */}
       <nav
         className="sticky top-0 z-20 -mx-2 mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2 bg-slate-50/95 px-2 py-2 backdrop-blur"
         aria-label="VEO-booking"
       >
-        {aktiv !== "kalender" && (
-          <Link
-            href="/admin/veobooking"
-            prefetch={false}
-            className="mr-1 shrink-0 whitespace-nowrap rounded-lg px-2 py-2 text-sm font-semibold text-red-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
-          >
-            ← <span className="hidden sm:inline">Tilbage til </span>VEO
-          </Link>
-        )}
         {fane("/admin/veobooking", "Kalender", aktiv === "kalender")}
         {fane("/admin/veobooking/hold", "Hold", aktiv === "hold")}
         {fane(
