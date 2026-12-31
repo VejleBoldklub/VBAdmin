@@ -32,7 +32,7 @@ export default async function VeoHoldAdmin() {
         <Link href="/admin/veobooking/indstillinger" className="font-semibold text-red-700 underline underline-offset-2">
           Indstillinger
         </Link>
-        ). Kun holdets ansvarlige kan booke på trænersiden. De logger ind med deres mail og en kode. Tryk på et navn for at rette det. Sæt flueben ved &quot;Hent kampe&quot; (fra DBUs hjemmeside og Banebooking) for de hold, der bruger VEO meget:
+        ). Kun holdets ansvarlige kan booke på trænersiden. De logger ind med deres mail og en kode. Tryk på et navn for at rette det og sætte flueben ved de hold, personen må booke for, eller De logger ind med deres mail og en kode. Tryk på et navn for at rette det.quot;Alle holdDe logger ind med deres mail og en kode. Tryk på et navn for at rette det.quot;. Sæt flueben ved &quot;Hent kampe&quot; (fra DBUs hjemmeside og Banebooking) for de hold, der bruger VEO meget:
         så står deres kampe fra DBU og Banebooking i kalenderen og kan bookes med ét klik. Fjerner du fluebenet ved
         &quot;Udekampe tæller med&quot;, kommer holdets udekampe efter alle kampe med fortrinsret, men de kan stadig få
         et ledigt kamera.

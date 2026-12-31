@@ -98,7 +98,9 @@ export async function mailVeoAnsvarlige(
   // Sand, når VEO-adressen allerede har mailen som kopi af bestillerens.
   udenVeoAdresse = false,
 ): Promise<void> {
-  const ansvarlige = hold ? (await hentAnsvarlige()).filter((a) => a.hold.includes(hold)).map((a) => a.email) : [];
+  const ansvarlige = hold ? (await hentAnsvarlige())
+        // Kun holdets egne ansvarlige. En ansvarlig for alle hold får kopi via veo.booking@.
+        .filter((a) => !a.alleHold && a.hold.includes(hold)).map((a) => a.email) : [];
   const veo = svarTil && !udenVeoAdresse ? [svarTil.toLowerCase()] : [];
   const til = [...new Set([...veo, ...ansvarlige.map((e) => e.toLowerCase())])];
   const { html, tekst } = byg(hold ? `Hej ansvarlige for ${hold}` : "Hej", i);
