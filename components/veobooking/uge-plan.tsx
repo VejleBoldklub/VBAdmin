@@ -16,7 +16,7 @@ import { dagNavn, dagTal } from "@/features/lokalebooking/uge";
 
 // Ugens syv dage hen ad, og hver dags kampe i tidsorden ned ad i dagens
 // kolonne, så intet bliver klemt eller skåret af. Grøn er booket med
-// kamera, rød stiplet står på venteliste, gul mangler svar, grå bruger ikke VEO.
+// kamera, blå stiplet står på venteliste, gul mangler svar, grå bruger ikke VEO.
 // På en telefon vises ugen i stedet som en liste dag for dag.
 
 type Props = {
@@ -128,10 +128,10 @@ function placer(punkter: Punkt[]) {
 
 const FARVE: Record<Punkt["status"], string> = {
   // Kim 31.12.2026: en farve pr. status. Grøn = booket, gul = mangler svar,
-  // grå = bruger ikke VEO. Venteliste (booket, men skubbet af fortrinsret) er
+  // grå = bruger ikke VEO. Venteliste (booket, men intet kamera) er blå
   // rød stiplet. Status står altid også med ord.
   kamera: "border border-green-600 border-l-4 bg-green-100 text-green-950",
-  venteliste: "border-2 border-dashed border-red-600 bg-red-50 text-red-950",
+  venteliste: "border-2 border-dashed border-blue-500 bg-blue-50 text-blue-950",
   ubooket: "border border-amber-400 border-l-4 bg-amber-50 text-amber-950",
   fravalgt: "border border-slate-300 border-l-4 bg-slate-100 text-slate-500",
 };
@@ -153,7 +153,7 @@ function Maerke({ p }: { p: Punkt }) {
     );
   if (p.status === "venteliste")
     return (
-      <span className="rounded bg-red-50 px-1 py-px text-[10px] font-bold text-red-700">
+      <span className="rounded bg-blue-100 px-1 py-px text-[10px] font-bold text-blue-800">
         Venteliste {p.nr}
       </span>
     );
@@ -172,7 +172,7 @@ function Indhold({ p, lille }: { p: Punkt; lille?: boolean }) {
         <span className="block break-words leading-tight">{p.modstander}</span>
         <span className="block truncate tabular-nums opacity-80">Kl. {p.kampKl}</span>
         <span
-          className={`block break-words leading-tight font-semibold ${p.status === "kamera" ? "text-green-800" : p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-red-700" : ""}`}
+          className={`block break-words leading-tight font-semibold ${p.status === "kamera" ? "text-green-800" : p.status === "ubooket" ? "text-amber-700" : p.status === "venteliste" ? "text-blue-700" : ""}`}
         >
           {p.status === "kamera"
             ? "Booket"
@@ -422,7 +422,7 @@ export default function UgePlan({
                     <VeoNr nr={2} />
                   </span>
                   {pl.ekstra && (
-                    <span className="flex-1 border-l border-dashed border-slate-300 py-0.5 text-red-700">
+                    <span className="flex-1 border-l border-dashed border-slate-300 py-0.5 text-blue-700">
                       Uden kamera
                     </span>
                   )}
@@ -493,8 +493,8 @@ export default function UgePlan({
           Grøn: VEO booket
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-red-600 bg-red-50" />
-          Rød stiplet: venteliste, intet kamera endnu
+          <span className="h-3 w-3 rounded-sm border-2 border-dashed border-blue-500 bg-blue-50" />
+          Blå stiplet: venteliste, intet kamera endnu
         </span>
         {vaelgKamp && (
           <span className="flex items-center gap-1.5">
