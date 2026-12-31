@@ -219,6 +219,9 @@ async function sendLink(
     html: indhold.html,
     tekst: indhold.tekst,
     fraNavn: "Vejle Boldklub Admin",
+    // Engangslink: vises i Administration, når den fejler. Ikke "Send igen".
+    modul: "administration",
+    gensend: false,
   });
 
   if (!sendt.ok) {

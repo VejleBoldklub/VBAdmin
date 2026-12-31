@@ -200,6 +200,7 @@ async function varsl(booking: Booking): Promise<void> {
         html: kvittering.html,
         tekst: kvittering.tekst,
         svarTil: ansvarlig,
+        ref: { tabel: "lokale_bookinger", id: booking.id },
       }),
     ];
 
@@ -213,6 +214,7 @@ async function varsl(booking: Booking): Promise<void> {
           tekst: besked.tekst,
           // Et spørgsmål til annulleringen skal gå direkte til bookeren.
           svarTil: booking.email,
+          ref: { tabel: "lokale_bookinger", id: booking.id },
         })
       );
     }

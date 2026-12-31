@@ -530,7 +530,7 @@ export async function sendVeoKode(raaEmail: unknown): Promise<Svar> {
     const { svarTil } = await hentIndstillinger();
     const tekst = `Hej ${k.navn}\n\nDin kode til VEO-booking er ${k.kode}. Den gælder i en time.\n\nHar du ikke bedt om den, kan du se bort fra mailen.`;
     const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a"><div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px"><p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:.15em;text-transform:uppercase;color:#b91c1c">VEO-booking · Vejle Boldklub</p><p style="margin:16px 0 8px;font-size:15px">Din kode er</p><p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:.2em">${k.kode}</p><p style="margin:0;font-size:13px;color:#475569">Den gælder i en time. Har du ikke bedt om den, kan du se bort fra mailen.</p></div></body></html>`;
-    const r = await sendMail({ til: email, emne: `Din VEO-kode: ${k.kode}`, html, tekst, fraNavn: "VEO-booking Vejle Boldklub", svarTil, konto: "veo" });
+    const r = await sendMail({ til: email, emne: `Din VEO-kode: ${k.kode}`, html, tekst, fraNavn: "VEO-booking Vejle Boldklub", svarTil, konto: "veo", gensend: false });
     if (!r.ok) console.error(`VEO-kode kunne ikke sendes: ${r.grund}`);
   });
   return { ok: true, besked: KODE_SENDT };

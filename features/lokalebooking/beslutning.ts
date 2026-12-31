@@ -174,6 +174,7 @@ async function varslBooker(booking: Booking): Promise<void> {
       html: indhold.html,
       tekst: indhold.tekst,
       svarTil,
+      ref: { tabel: "lokale_bookinger", id: booking.id },
     });
   } catch (e) {
     console.error(
@@ -342,6 +343,7 @@ async function varslOmAflystSerie(raekker: Booking[]): Promise<void> {
         html: indhold.html,
         tekst: indhold.tekst,
         svarTil,
+        ref: { tabel: "lokale_bookinger", id: foerste.id },
       });
     });
 
