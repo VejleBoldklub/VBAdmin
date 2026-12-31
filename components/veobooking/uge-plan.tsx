@@ -223,7 +223,7 @@ function HU({ ude }: { ude: boolean }) {
   return (
     <span
       title={ude ? "Udekamp" : "Hjemmekamp"}
-      className={`ml-0.5 inline-block rounded px-1 text-[10px] font-bold leading-[14px] ${ude ? "bg-slate-700 text-white" : "bg-white text-slate-800 ring-1 ring-slate-400"}`}
+      className={`ml-0.5 inline-block rounded px-1 text-[10px] font-bold leading-[14px] ${ude ? "bg-slate-700 text-white" : "bg-red-700 text-white"}`}
     >
       {ude ? "U" : "H"}
     </span>
