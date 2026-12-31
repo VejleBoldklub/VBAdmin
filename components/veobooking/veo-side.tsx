@@ -882,6 +882,7 @@ export default function VeoSide({
                     }
               }
               kampe={kunLaes ? [] : alleKampe}
+              kameraTid={kt}
               vaelgKamp={kunLaes ? undefined : (k) => (kanRette(k.hold) ? setValgt(k) : ikkeMit(k.hold))}
             />
           </div>
