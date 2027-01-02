@@ -908,7 +908,7 @@ export default function VeoSide({
                 anker.valgt !== null ? "absolute inset-x-0 z-40 shadow-2xl" : ""
               }`}
             >
-              <span className="min-w-0 flex-1 text-slate-950">
+              <span className="w-full min-w-0 text-slate-950 sm:w-auto sm:flex-1">
                 <span className="font-semibold">{valgt.hold}</span> mod {valgt.modstander} ({valgt.sted}),{" "}
                 {kortDag(valgt.dato)} kl. {visKl(valgt.kl)}
                 <span className="ml-2 align-middle">
